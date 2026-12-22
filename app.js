@@ -191,22 +191,41 @@ function showAuth(mode,add){
   if(su){const un=f.username.trim().toLowerCase();
    if(!/^[a-z0-9._]{3,30}$/.test(un))return err('Username: 3–30 letters, numbers, dots or underscores.');
    if(DB.users.some(u=>u.username===un))return err('That username is taken.');
-   const em=f.email.trim().toLowerCase();
+   const em=f.email.trim().toLowerCase();if(!mailRe.test(em))return err('Enter a valid email address.');
    if(f.pass.length<6)return err('Password must be at least 6 characters.');if(f.pass!==f.pass2)return err('Passwords do not match.');
    try{if(await sbFindUser(un))return err('That username is taken.')}catch(e){return err(sbErr(e))}
-   let sg;try{sg=await sbSignup(un,f.pass)}catch(e){return err(/Failed to fetch|NetworkError|Load failed/i.test(e.message)?sbErr(e):e.message)}
-   const j=sg.j;const u=mkUser({id:j.user.id,name:f.name.trim(),username:un,email:em,ae:sg.ae});DB.users.push(u);seedFor(u);DB.tok[u.id]=tokOf(j);DB.session=u.id;save();flush();
-   enterApp();synSoon(100)}
-  else{const id=f.id.trim().toLowerCase();let un=id;
-   if(id.includes('@')){const lu=DB.users.find(x=>!x.bot&&x.email===id);if(!lu)return err('Log in with your username.');un=lu.username}
-   let ae=synEmail(un),rec=null;try{rec=await sbFindUser(un);if(rec&&rec.data&&rec.data.ae)ae=rec.data.ae}catch(e){return err(sbErr(e))}
-   let j;try{j=await sbLogin(ae,f.pass)}catch(e){return err(e.message==='bad'?'Incorrect username or password.':sbErr(e))}
-   const uid=j.user.id;DB.tok[uid]=tokOf(j);let u=U(uid);
-   if(!u){let d=rec&&rec.id===uid?rec.data:null;if(!d){try{const r=await sbRaw('/rest/v1/docs?select=data&coll=eq.profile&id=eq.'+uid,{h:{Authorization:'Bearer '+j.access_token}});d=r.j&&r.j[0]&&r.j[0].data}catch(e){}}
-    u=userFromDoc(uid,d||{un,name:un,seed:1,ae});DB.users.push(u);followBots(u)}
-   if(u.s.twofa){const code=String(100000+rnd(900000));toast('Demo security code: '+code);const r=await ask('Two-factor authentication',[{ph:'6-digit code',max:6}],'Confirm','Enter the code we sent you (shown in the toast for this demo).');if(!r||r[0]!==code)return err('Invalid security code.')}
-   DB.session=u.id;save();flush();enterApp();synSoon(100)}
+   let sg;try{sg=await sbSignup(em,f.pass,{un,name:f.name.trim()})}catch(e){return err(NETRE.test(e.message)?sbErr(e):e.message)}
+   const fin=s=>{const u=mkUser({id:s.user.id,name:f.name.trim(),username:un,email:em,ae:em});DB.users.push(u);seedFor(u);DB.tok[u.id]=tokOf(s);DB.session=u.id;save();flush();enterApp();synSoon(100)};
+   if(sg.access_token)fin(sg);else askCode(a,em,fin)}
+  else{const id=f.id.trim().toLowerCase();let ae=null,rec=null;
+   if(id.includes('@'))ae=id;
+   else{const lu=DB.users.find(x=>!x.bot&&x.username===id);
+    if(lu&&lu.ae)ae=lu.ae;
+    else{try{rec=await sbFindUser(id)}catch(e){return err(sbErr(e))}
+     if(!rec)return err('Incorrect username or password.');
+     if(rec.data&&rec.data.ae)ae=rec.data.ae;else return err('On this phone, log in with your email address.')}}
+   const enter=async j=>{const uid=j.user.id;DB.tok[uid]=tokOf(j);let u=U(uid);
+    if(!u){let d=rec&&rec.id===uid?rec.data:null;if(!d){try{const r=await sbRaw('/rest/v1/docs?select=data&coll=eq.profile&id=eq.'+uid,{h:{Authorization:'Bearer '+j.access_token}});d=r.j&&r.j[0]&&r.j[0].data}catch(e){}}
+     if(d){u=userFromDoc(uid,d);u.ae=u.ae||ae;u.email=u.email||ae;followBots(u)}
+     else{const md=j.user.user_metadata||{};u=mkUser({id:uid,name:md.name||md.un||'User',username:md.un||ae.split('@')[0].replace(/[^a-z0-9._]/g,'').slice(0,30)||'user',email:ae,ae});seedFor(u)}
+     DB.users.push(u)}
+    if(u.s.twofa){const code=String(100000+rnd(900000));toast('Demo security code: '+code);const r=await ask('Two-factor authentication',[{ph:'6-digit code',max:6}],'Confirm','Enter the code we sent you (shown in the toast for this demo).');if(!r||r[0]!==code)return err('Invalid security code.')}
+    DB.session=u.id;save();flush();enterApp();synSoon(100)};
+   let j;try{j=await sbLogin(ae,f.pass)}catch(e){
+    if(e.message==='unconfirmed'){try{await sbResend(ae)}catch(x){return err(x.message)}return askCode(a,ae,s=>{enter(s).catch(x=>{const o=$('#aerr');if(o)o.textContent=sbErr(x)})})}
+    return err(e.message==='bad'?'Incorrect username/email or password.':sbErr(e))}
+   await enter(j)}
   }finally{done()}}}
+function askCode(a,em,fin){
+ a.innerHTML=`<div class="logo">Gramly</div><div class="sub">We sent a code to <b>${esc(em)}</b>. Enter it below to confirm your email.</div><form id="cf" autocomplete="off"><input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Confirmation code" maxlength="10" required><div class="err" id="aerr"></div><button class="btn" type="submit">Confirm</button></form><div class="swap"><b id="rs">Resend code</b></div><div class="swap"><b data-a="authmode" data-m="signup">Use a different email</b></div>`;
+ const rs=$('#rs'),err=m=>{$('#aerr').textContent=m};let t=0,iv=0;
+ const tick=()=>{if(!rs.isConnected){clearInterval(iv);return}if(t>0){rs.textContent='Resend code in '+t+'s';rs.style.opacity='.5';t--}else{clearInterval(iv);rs.textContent='Resend code';rs.style.opacity=''}};
+ const cool=n=>{t=n;clearInterval(iv);tick();iv=setInterval(tick,1000)};cool(45);
+ rs.onclick=async()=>{if(t>0||rs.dataset.b)return;rs.dataset.b='1';err('');try{await sbResend(em);err('A new code was sent.');cool(60)}catch(e){err(NETRE.test(e.message)?sbErr(e):e.message)}finally{delete rs.dataset.b}};
+ $('#cf').onsubmit=async ev=>{ev.preventDefault();err('');const c=String(new FormData(ev.target).get('code')).replace(/\D/g,'');if(c.length<6)return err('Enter the code from your email.');
+  const b=$('#cf button.btn');b.disabled=true;
+  try{let s;try{s=await sbVerify(em,c)}catch(e){return err(NETRE.test(e.message)?sbErr(e):e.message)}fin(s)}finally{b.disabled=false}};
+ const f=$('#cf input');f&&setTimeout(()=>f.focus(),60)}
 ACT.authmode=el=>showAuth(el.dataset.m,$('#auth')._add);
 ACT.authcancel=()=>{$('#auth').classList.add('hide');$('#shell').classList.remove('hide')};
 let TAB='home';const RENDERED={};
@@ -851,7 +870,8 @@ ACT.terms=()=>textModal('Terms of use','<p>Gramly is a local demonstration app. 
 const SB_URL='https://sqqxiedzzvmqfacbepns.supabase.co',SB_KEY='sb_publishable_9LWGTvPUcVUUNlC1p3myhg_g93jBJWx';
 const SYS=(()=>{try{return JSON.parse(localStorage.getItem('gramly.sync'))||{}}catch(e){return{}}})();SYS.last=SYS.last||{};SYS.cur=SYS.cur||{};
 function sysSave(){try{localStorage.setItem('gramly.sync',JSON.stringify(SYS))}catch(e){}}
-const synEmail=un=>un+'@gramly.app',synAlt=un=>'gramly.'+un+'@gmail.com';
+const synEmail=un=>un+'@gramly.app',isSynAe=x=>!x||/@gramly\.app$/.test(x)||/^gramly\.[^@]+@gmail\.com$/.test(x);
+const mailRe=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,NETRE=/Failed to fetch|NetworkError|Load failed/i;
 function fh(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(36)+s.length}
 function light(d){return fh(JSON.stringify(d,(k,v)=>{if(typeof v==='string'&&v.length>2000){let h=2166136261;const st=Math.max(1,v.length/4000|0);for(let i=0;i<v.length;i+=st)h=Math.imul(h^v.charCodeAt(i),16777619);return 'L'+v.length+':'+(h>>>0)}return v}))}
 async function sbRaw(path,o={}){const h=Object.assign({apikey:SB_KEY,'Content-Type':'application/json'},o.h||{});const r=await fetch(SB_URL+path,{method:o.m||'GET',headers:h,body:o.b==null?undefined:JSON.stringify(o.b)});let j=null;const t=await r.text();if(t){try{j=JSON.parse(t)}catch(e){}}return{ok:r.ok,s:r.status,j}}
@@ -862,16 +882,24 @@ async function sbToken(uid){uid=uid||DB.session;const t=DB.tok&&DB.tok[uid];if(!
  return REF}
 async function sbq(path,o={}){const a=await sbToken();if(!a)throw new Error('auth');o.h=Object.assign({Authorization:'Bearer '+a},o.h||{});let r=await sbRaw(path,o);if(r.s===401&&DB.tok[DB.session]){DB.tok[DB.session].x=0;const a2=await sbToken();if(!a2)throw new Error('auth');o.h.Authorization='Bearer '+a2;r=await sbRaw(path,o)}return r}
 const sbErr=e=>/Failed to fetch|NetworkError|Load failed|network/i.test(String(e&&e.message))?"Can't reach the server. Check your internet.":'Something went wrong. Try again.';
-async function sbSignup(un,pw){let last=null;
- for(const em of [synEmail(un),synAlt(un)]){const r=await sbRaw('/auth/v1/signup',{m:'POST',b:{email:em,password:pw}});
-  if(r.ok){if(!r.j||!r.j.access_token)throw new Error('Sign up needs "Confirm email" turned off in Supabase (Authentication > Sign In / Providers > Email).');return{j:r.j,ae:em}}
-  const m=((r.j&&(r.j.msg||r.j.message||r.j.error_description||r.j.error_code))||'')+'';last=m;
-  if(/email/i.test(m)&&/invalid/i.test(m))continue;
-  if(/already|registered|exists/i.test(m))throw new Error('That username is taken.');if(/password/i.test(m))throw new Error('Password is too weak. Use 6+ characters.');throw new Error(m||'Sign up failed.')}
- throw new Error('Sign up failed: '+last)}
-async function sbLogin(email,pw){const r=await sbRaw('/auth/v1/token?grant_type=password',{m:'POST',b:{email,password:pw}});if(!r.ok||!r.j||!r.j.access_token)throw new Error('bad');return r.j}
+const sbMsg=r=>((r.j&&(r.j.msg||r.j.message||r.j.error_description||r.j.error_code))||'')+'';
+async function sbSignup(em,pw,md){const r=await sbRaw('/auth/v1/signup',{m:'POST',b:{email:em,password:pw,data:md}});
+ if(r.ok){const j=r.j||{};if(!j.access_token&&j.identities&&!j.identities.length)throw new Error('That email already has an account. Log in instead.');return j}
+ const m=sbMsg(r);
+ if(r.s===429||/rate limit/i.test(m))throw new Error('Too many tries. Wait a minute and try again.');
+ if(/already|registered|exists/i.test(m))throw new Error('That email already has an account. Log in instead.');
+ if(/password/i.test(m))throw new Error('Password is too weak. Use 6+ characters.');
+ if(/email/i.test(m)&&/invalid/i.test(m))throw new Error('That email address is not valid.');
+ if(r.s>=500||/sending|smtp/i.test(m))throw new Error("Couldn't send the code. Try again in a minute.");
+ throw new Error(m||'Sign up failed.')}
+async function sbVerify(em,code){const r=await sbRaw('/auth/v1/verify',{m:'POST',b:{type:'signup',email:em,token:code}});
+ if(r.ok&&r.j&&r.j.access_token)return r.j;
+ if(r.s===429)throw new Error('Too many tries. Wait a minute and try again.');if(r.s>=500)throw new Error('Server error. Try again in a minute.');throw new Error('Wrong or expired code.')}
+async function sbResend(em){const r=await sbRaw('/auth/v1/resend',{m:'POST',b:{type:'signup',email:em}});
+ if(!r.ok)throw new Error(r.s===429||/rate|seconds/i.test(sbMsg(r))?'Please wait a minute before asking for another code.':"Couldn't send the code. Try again in a minute.")}
+async function sbLogin(email,pw){const r=await sbRaw('/auth/v1/token?grant_type=password',{m:'POST',b:{email,password:pw}});if(!r.ok||!r.j||!r.j.access_token){if(/not confirmed/i.test(sbMsg(r))||(r.j&&r.j.error_code==='email_not_confirmed'))throw new Error('unconfirmed');throw new Error('bad')}return r.j}
 async function sbFindUser(un){const r=await sbRaw('/rest/v1/docs?select=id,data&coll=eq.profile&deleted=eq.false&data-%3E%3Eun=eq.'+encodeURIComponent(un)+'&limit=1');if(!r.ok)throw new Error('lookup');return(r.j&&r.j[0])||null}
-function pubOf(m){return{un:m.username,name:m.name,bio:m.bio||'',link:m.link||'',cat:m.cat||'',country:m.country||'',avatar:m.avatar||null,seed:m.seed,joined:m.joined,note:m.note||null,cf:m.closeFriends||[],pro:!!(m.s&&m.s.pro),ae:m.ae||synEmail(m.username)}}
+function pubOf(m){return Object.assign({un:m.username,name:m.name,bio:m.bio||'',link:m.link||'',cat:m.cat||'',country:m.country||'',avatar:m.avatar||null,seed:m.seed,joined:m.joined,note:m.note||null,cf:m.closeFriends||[],pro:!!(m.s&&m.s.pro)},isSynAe(m.ae)?{ae:m.ae||synEmail(m.username)}:{})}
 function userFromDoc(id,d){return mkUser({id,username:d.un,name:d.name,bio:d.bio,link:d.link,cat:d.cat,country:d.country,avatar:d.avatar,seed:d.seed||1,joined:d.joined||Date.now(),note:d.note||null,closeFriends:d.cf||[],ae:d.ae})}
 const BOTFOL=['b1','b2','b3','b4','b5','b6'];
 function followBots(u){BOTFOL.forEach(id=>{const b=U(id);if(!b)return;if(!u.following.includes(id))u.following.push(id);if(!b.followers.includes(u.id))b.followers.push(u.id)})}
@@ -915,7 +943,7 @@ function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]
   if(own&&L[key]!==undefined)continue;
   try{switch(r.coll){
   case 'profile':{if(own){if(!r.deleted&&d){const u=U(uid);if(u&&u.username!==d.un){/* keep local */}}adopt.push(key);break}
-   if(r.deleted||!d)break;let u=U(r.id);if(!u){u=userFromDoc(r.id,d);DB.users.push(u)}else Object.assign(u,{username:d.un,name:d.name,bio:d.bio,link:d.link,cat:d.cat,country:d.country,avatar:d.avatar,seed:d.seed||u.seed,joined:d.joined||u.joined,note:d.note||null,closeFriends:d.cf||[],ae:d.ae});
+   if(r.deleted||!d)break;let u=U(r.id);if(!u){u=userFromDoc(r.id,d);DB.users.push(u)}else Object.assign(u,{username:d.un,name:d.name,bio:d.bio,link:d.link,cat:d.cat,country:d.country,avatar:d.avatar,seed:d.seed||u.seed,joined:d.joined||u.joined,note:d.note||null,closeFriends:d.cf||[],ae:d.ae||u.ae});
    if(u.s)u.s.pro=!!d.pro;ch.prof=1;break}
   case 'post':{if(own){if(!r.deleted&&d&&!Pst(r.id)){DB.posts.push(Object.assign({likes:[],comments:[]},d));ch.feed=1;adopt.push(key)}break}
    if(r.deleted||!d){if(Pst(r.id)){DB.posts=DB.posts.filter(p=>p.id!==r.id);const mm=me();mm.saved=mm.saved.filter(x=>x!==r.id);ch.feed=1;ch.del=r.id}break}
