@@ -18,6 +18,8 @@ const T=k=>{const l=(DB&&me()?.s?.lang)||'en';return (I18N[l]&&I18N[l][k])||I18N
 
 /* icons */
 const P={
+repost:'<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+userplus:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/>',
 home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6.5H9V21H4a1 1 0 0 1-1-1z"/>',
 search:'<circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/>',
 plus:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>',
@@ -76,6 +78,9 @@ list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
 rot:'<path d="M3 12a9 9 0 1 0 3-6.700L3 8"/><path d="M3 3v5h5"/>',
 live:'<circle cx="12" cy="12" r="3"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10"/>',
 at:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+clip:'<path d="m21 11-8.500 8.500a5 5 0 0 1-7-7L14 4a3.500 3.500 0 0 1 5 5l-8.500 8.500a2 2 0 0 1-3-3L15 7"/>',
+phoff:'<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM3 3l18 18"/>',
+micoff:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/>',
 tag:'<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.500" cy="7.500" r="1.500"/>'
 };
 function ic(n,fill,s=24,sw=1.8){const k=fill&&P[n+'f']?n+'f':n;const f=fill&&!P[n+'f']?'currentColor':'none';return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${f}" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${P[k]}</svg>`}
@@ -140,17 +145,7 @@ function seedWorld(){
  SB.forEach(s=>s[1].forEach((it,j)=>DB.stories.push({id:rid(),uid:'b'+(s[0]+1),ts:null,art:it[0]+10+s[0]*3,text:it[1],stk:j===0&&s[0]===1?[{k:'poll',q:'Porto or Lisbon next?',a:'Porto',b:'Lisbon',v:{}}]:j===0&&s[0]===2?[{k:'loc',name:'Mira\'s Kitchen'}]:[],aud:s[2]&&j===0?'cf':'all',likes:[]})));
  DB.seeded=true;
 }
-function seedFor(u){
- const now=Date.now(),H=36e5;u.following=['b1','b2','b3','b4','b5','b6'];u.favorites=['b1'];
- u.following.forEach(id=>{const b=U(id);if(b&&!b.followers.includes(u.id))b.followers.push(u.id)});
- const C=(o,tab,msgs,theme)=>{DB.dms[u.id+'|'+o]={id:rid(),with:o,tab,msgs:msgs.map((m,i)=>Object.assign({id:rid(),ts:now-(msgs.length-i)*H*.7,from:o,t:'text',react:{}},m)),theme:theme||'',muted:false,vanish:false}};
- C('b1','primary',[{text:'Hey '+(u.name.split(' ')[0]||'there')+'! Welcome to Gramly 👋'},{text:'Loved your profile — what do you shoot with?',read:false}]);
- C('b2','primary',[{text:'Are you coming to the meetup this weekend?'}]);
- C('b3','general',[{text:'Thanks for following! New recipes every Sunday 🍝'}]);
- C('b6','requests',[{text:'Hi! Saw your account — want a free training plan?'}]);
- ['b1','b2'].forEach(o=>{const c=DB.dms[u.id+'|'+o];c.msgs[c.msgs.length-1].read=false});
- DB.notifs[u.id]=[{id:rid(),type:'follow',from:'b7',ts:now-H*3,read:false},{id:rid(),type:'follow',from:'b8',ts:now-H*20,read:false},{id:rid(),type:'live',from:'b3',ts:now-H*30,read:true}];
-}
+function seedFor(u){u.following=[];u.favorites=[];DB.notifs[u.id]=[]}
 
 /* ================= UI INFRA ================= */
 const ACT={},ACT_IN={};
@@ -180,23 +175,26 @@ const applyPrefs=()=>{const s=me()&&me().s;document.body.classList.toggle('reduc
 const closeAll=()=>{$('#layer').innerHTML='';PG.length=0};
 
 /* ================= AUTH ================= */
+const unFmt=v=>String(v).toLowerCase().replace(/[^a-z0-9._]/g,'').slice(0,30);
+const unOK=u=>/^[a-z0-9._]{3,30}$/.test(u)&&!/^\.|\.$|\.\./.test(u);
+const UN_MSG="Usernames can only use lowercase letters, numbers, periods and underscores. They can't start or end with a period or have two periods in a row (3–30 characters).";
 function showAuth(mode,add){
  closeAll();const a=$('#auth');a.classList.remove('hide');$('#shell').classList.add('hide');
  const su=mode==='signup';
- a.innerHTML=`<div class="logo">Gramly</div>${su?'<div class="sub">Sign up to see photos and videos from your friends.</div>':''}<form id="af" autocomplete="off">${su?`<input name="name" placeholder="Full name" maxlength="40" required><input name="username" placeholder="Username" maxlength="30" required autocapitalize="none">`:''}<input name="${su?'email':'id'}" placeholder="${su?'Email':'Username or email'}" ${su?'type="email"':''} required autocapitalize="none"><input name="pass" type="password" placeholder="Password" required ${su?'minlength="6"':''}>${su?'<input name="pass2" type="password" placeholder="Confirm password" required>':''}<div class="err" id="aerr"></div><button class="btn" type="submit">${su?'Sign up':'Log in'}</button></form><div class="swap">${su?'Have an account? <b data-a="authmode" data-m="login">Log in</b>':'Don\'t have an account? <b data-a="authmode" data-m="signup">Sign up</b>'}</div>${add?'<div class="swap"><b data-a="authcancel">Cancel</b></div>':''}`;
+ a.innerHTML=`<div class="logo">Gramly</div>${su?'<div class="sub">Sign up to see photos and videos from your friends.</div>':''}<form id="af" autocomplete="off">${su?`<input name="name" placeholder="Full name" maxlength="40" required><input name="username" placeholder="Username" maxlength="30" required autocapitalize="none" autocorrect="off" spellcheck="false" data-input="unfmt">`:''}<input name="${su?'email':'id'}" placeholder="${su?'Email':'Username or email'}" ${su?'type="email"':''} required autocapitalize="none"><input name="pass" type="password" placeholder="Password" required ${su?'minlength="6"':''}>${su?'<input name="pass2" type="password" placeholder="Confirm password" required>':''}<div class="err" id="aerr"></div><button class="btn" type="submit">${su?'Sign up':'Log in'}</button></form><div class="swap">${su?'Have an account? <b data-a="authmode" data-m="login">Log in</b>':'Don\'t have an account? <b data-a="authmode" data-m="signup">Sign up</b>'}</div>${add?'<div class="swap"><b data-a="authcancel">Cancel</b></div>':''}`;
  a._add=add;
  $('#af').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));const err=m=>{$('#aerr').textContent=m};err('');
   const btn=$('#af button.btn');if(btn)btn.disabled=true;const done=()=>{if(btn)btn.disabled=false};
   try{
   if(su){const un=f.username.trim().toLowerCase();
-   if(!/^[a-z0-9._]{3,30}$/.test(un))return err('Username: 3–30 letters, numbers, dots or underscores.');
+   if(!unOK(un))return err(UN_MSG);
    if(DB.users.some(u=>u.username===un))return err('That username is taken.');
    const em=f.email.trim().toLowerCase();if(!mailRe.test(em))return err('Enter a valid email address.');
    if(f.pass.length<6)return err('Password must be at least 6 characters.');if(f.pass!==f.pass2)return err('Passwords do not match.');
    try{if(await sbFindUser(un))return err('That username is taken.')}catch(e){return err(sbErr(e))}
    let sg;try{sg=await sbSignup(em,f.pass,{un,name:f.name.trim()})}catch(e){return err(NETRE.test(e.message)?sbErr(e):e.message)}
-   const fin=s=>{const u=mkUser({id:s.user.id,name:f.name.trim(),username:un,email:em,ae:em});DB.users.push(u);seedFor(u);DB.tok[u.id]=tokOf(s);DB.session=u.id;save();flush();enterApp();synSoon(100)};
-   if(sg.access_token)fin(sg);else askCode(a,em,fin)}
+   const fin=s=>{const u=mkUser({id:s.user.id,name:f.name.trim(),username:un,email:em,ae:em});DB.users.push(u);seedFor(u);DB.tok[u.id]=tokOf(s);e2Login(u.id,f.pass).catch(()=>{});DB.session=u.id;save();flush();enterApp();synSoon(100)};
+   if(sg.access_token)return err('Email verification is switched off on the server, so accounts cannot be created.');askCode(a,em,fin)}
   else{const id=f.id.trim().toLowerCase();let ae=null,rec=null;
    if(id.includes('@'))ae=id;
    else{const lu=DB.users.find(x=>!x.bot&&x.username===id);
@@ -204,9 +202,9 @@ function showAuth(mode,add){
     else{try{rec=await sbFindUser(id)}catch(e){return err(sbErr(e))}
      if(!rec)return err('Incorrect username or password.');
      if(rec.data&&rec.data.ae)ae=rec.data.ae;else return err('On this phone, log in with your email address.')}}
-   const enter=async j=>{const uid=j.user.id;DB.tok[uid]=tokOf(j);let u=U(uid);
+   const enter=async j=>{const uid=j.user.id;DB.tok[uid]=tokOf(j);await e2Login(uid,f.pass).catch(()=>{});let u=U(uid);
     if(!u){let d=rec&&rec.id===uid?rec.data:null;if(!d){try{const r=await sbRaw('/rest/v1/docs?select=data&coll=eq.profile&id=eq.'+uid,{h:{Authorization:'Bearer '+j.access_token}});d=r.j&&r.j[0]&&r.j[0].data}catch(e){}}
-     if(d){u=userFromDoc(uid,d);u.ae=u.ae||ae;u.email=u.email||ae;followBots(u)}
+     if(d){u=userFromDoc(uid,d);u.ae=u.ae||ae;u.email=u.email||ae}
      else{const md=j.user.user_metadata||{};u=mkUser({id:uid,name:md.name||md.un||'User',username:md.un||ae.split('@')[0].replace(/[^a-z0-9._]/g,'').slice(0,30)||'user',email:ae,ae});seedFor(u)}
      DB.users.push(u)}
     if(u.s.twofa){const code=String(100000+rnd(900000));toast('Demo security code: '+code);const r=await ask('Two-factor authentication',[{ph:'6-digit code',max:6}],'Confirm','Enter the code we sent you (shown in the toast for this demo).');if(!r||r[0]!==code)return err('Invalid security code.')}
@@ -244,16 +242,23 @@ function tick(){const m=me();if(!m||document.hidden)return;const k=dayKey();m.s.
  if(++tickN%3===0)save()}
 function noteSweep(){const m=me();if(!m)return;let ch=false;if(m.note&&!noteTxt(m.note)){m.note=null;ch=true}DB.users.forEach(u=>{if(u.bot&&u.note&&!noteTxt(u.note)){u.note.ts=Date.now();ch=true}});if(ch){save();if(RENDERED.home)renderHome(false,true);inboxUpd()}}
 /* ================= SHELL / NAV ================= */
-function renderNav(){const m=me();const TABS=[['home','home'],['search','search'],['create','plus'],['reels','reels'],['profile','user']];
- $('#nav').innerHTML=TABS.map(([k,i])=>{const on=TAB===k;const inner=k==='profile'?`<span class="navav ${on?'on':''}"><img src="${avSrc(m)}" alt=""></span>`:ic(i,on&&k!=='create',26,on&&k==='search'?2.8:1.8);return `<button data-a="tab" data-t="${k}" class="${on?'on':''}" aria-label="${k}">${inner}</button>`}).join('')}
-function go(tb){if(tb==='create'){openCreate();return}
+function renderNav(){const m=me();const TABS=[['home','home'],['reels','reels'],['dm','sendp'],['search','search'],['profile','user']];
+ $('#nav').innerHTML=TABS.map(([k,i])=>{const on=TAB===k;const inner=k==='profile'?`<span class="navav ${on?'on':''}"><img src="${avSrc(m)}" alt=""></span>`:k==='dm'?`${ic(i,0,26)}<span class="bdg ${unreadDMs()?'':'hide'}" id="dmb">${unreadDMs()}</span>`:ic(i,on,26,on&&k==='search'?2.8:1.8);return `<button data-a="tab" data-t="${k}" class="${on?'on':''}" aria-label="${k==='dm'?'Messages':k}">${inner}</button>`}).join('')}
+function go(tb){if(tb==='create'){openCreate();return}if(tb==='dm'){openDMs();return}
  if(tb===TAB&&RENDERED[tb]){const sc=$('.scr,.rs',$('#v-'+tb));sc&&sc.scrollTo({top:0,behavior:'smooth'});return}
  TAB=tb;$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+tb));renderNav();
  
  if(!RENDERED[tb]||tb==='profile'){RENDERED[tb]=1;({home:()=>renderHome(true),search:renderSearch,reels:renderReels,profile:renderProfile})[tb]()}
  syncAudio()}
 ACT.tab=el=>{PG.length&&el.closest('.pg')&&closeAllPages();go(el.dataset.t)};
+const devAccts=()=>DB.users.filter(u=>!u.bot&&(u.id===DB.session||(DB.tok&&DB.tok[u.id])||u.pass));
 const closeAllPages=()=>{while(PG.length)popPage()};
+(()=>{const nav=$('#nav');let t=0,lp=false,last=0;
+ nav.addEventListener('pointerdown',e=>{lp=false;clearTimeout(t);if(e.target.closest('[data-t=profile]'))t=setTimeout(()=>{lp=true;openAccounts()},550)});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>nav.addEventListener(ev,()=>clearTimeout(t)));
+ nav.addEventListener('contextmenu',e=>e.preventDefault());
+ nav.addEventListener('click',e=>{if(lp){lp=false;e.stopPropagation();e.preventDefault();return}
+  if(e.target.closest('[data-t=profile]')){const n=Date.now();if(n-last<350){last=0;e.stopPropagation();e.preventDefault();openAccounts();return}last=n}},true)})();
 ACT.back=()=>popPage();
 ACT.sclose=el=>el.closest('.sw')._o.close();
 ACT.closesheet=el=>el.closest('.sw')._o.close();
@@ -265,7 +270,7 @@ function refreshAll(){if(RENDERED.home)renderHome(false,true);if(RENDERED.search
 
 /* ================= HOME ================= */
 let FEED='following';const EXP=new Set(),SENS_OK=new Set();
-function feedPosts(){const m=me();return DB.posts.filter(p=>(p.type!=='reel'||p.toFeed)&&U(p.uid)&&!m.blocked.includes(p.uid)&&!m.muted.includes(p.uid)&&!m.hidden.includes(p.id)&&(p.uid===m.id||(FEED==='favorites'?m.favorites.includes(p.uid):m.following.includes(p.uid)))).sort((a,b)=>b.ts-a.ts)}
+function feedPosts(){const m=me();return DB.posts.filter(p=>(p.type!=='reel'||p.toFeed)&&U(p.uid)&&!m.blocked.includes(p.uid)&&!m.muted.includes(p.uid)&&!m.hidden.includes(p.id)&&(p.uid===m.id||(FEED==='favorites'?m.favorites.includes(p.uid):m.following.includes(p.uid)||(p.reposts||[]).some(i=>m.following.includes(i))))).sort((a,b)=>b.ts-a.ts)}
 function skeletonHTML(){const c=Array(6).fill('<div class="tr"><div class="sk" style="width:62px;height:62px;border-radius:50%"></div><div class="sk" style="width:48px;height:9px"></div></div>').join('');
  const p=`<div class="post"><div class="ph"><div class="sk" style="width:32px;height:32px;border-radius:50%"></div><div class="sk" style="width:110px;height:11px"></div></div><div class="sk" style="width:100%;aspect-ratio:4/5;border-radius:0"></div><div style="padding:12px"><div class="sk" style="width:60%;height:11px;margin-bottom:8px"></div><div class="sk" style="width:85%;height:11px"></div></div></div>`;return `<div class="tray">${c}</div>${p}${p}`}
 const noteTxt=n=>n&&n.ts&&Date.now()-n.ts<864e5?n.text:'';
@@ -279,7 +284,7 @@ function trayHTML(){const m=me();const ord=storyOrder().filter(i=>i!==m.id);cons
 function feedHTML(){const ps=feedPosts();if(!ps.length)return `<div class="empty"><h3>${FEED==='favorites'?'No favorites yet':'Welcome to Gramly'}</h3>${FEED==='favorites'?'Add accounts to Favorites in Settings to see them here.':'Follow people to see their photos and videos here.'}<br><button class="btn" style="margin:16px auto 0;width:fit-content" data-a="tab" data-t="search">Find people to follow</button></div>`;
  return ps.map(postHTML).join('')+'<div class="empty" style="padding:30px"><div style="margin:auto;width:60px;height:60px;border-radius:50%;border:2px solid var(--fg);display:flex;align-items:center;justify-content:center;margin-bottom:10px">'+ic('check',0,30,2)+'</div><h3 style="font-size:16px">You\'re all caught up</h3>You\'ve seen all new posts.</div>'}
 function renderHome(sk,keep){const v=$('#v-home');const old=keep?($('#hs')||{}).scrollTop:0;
- v.innerHTML=`<div class="hbar"><span class="logo" data-a="feedmode">Gramly ${ic('down',0,14,2.6)}</span><div><button id="hh" data-a="notifs" aria-label="Notifications">${ic('heart',0,26)}<i class="dot ${unreadNotifs()?'':'hide'}" id="hdot"></i></button><button data-a="dms" aria-label="Messages">${ic('sendp',0,26)}<span class="bdg ${unreadDMs()?'':'hide'}" id="dmb">${unreadDMs()}</span></button></div></div><div class="scr" id="hs">${sk?skeletonHTML():trayHTML()+feedHTML()}</div>`;
+ v.innerHTML=`<div class="hbar hb3"><button data-a="tab" data-t="create" aria-label="Create">${ic('plus',0,28)}</button><span class="logo" data-a="feedmode">Gramly ${ic('down',0,14,2.6)}</span><button id="hh" data-a="notifs" aria-label="Notifications">${ic('heart',0,26)}<i class="dot ${unreadNotifs()?'':'hide'}" id="hdot"></i></button></div><div class="scr" id="hs">${sk?skeletonHTML():trayHTML()+feedHTML()}</div>`;
  if(sk){const hs=$('#hs');setTimeout(()=>{if(hs.isConnected){hs.innerHTML=trayHTML()+feedHTML();hs.classList.add('fadein')}},1100)}
  else if(old)$('#hs').scrollTop=old}
 ACT.feedmode=()=>sheet(()=>`<div class="sh-t">${esc('Gramly')}</div>${[['following','Following',T('following'),'user2'],['favorites','Favorites',T('favorites'),'star']].map(([k,_,l,i])=>`<button class="li" data-a="setfeed" data-k="${k}">${ic(i,FEED===k,24)}<div class="gr"><b>${l}</b><small>${k==='following'?'Posts from people you follow':'Posts from your favorite accounts'}</small></div><span class="rad ${FEED===k?'on':''}"></span></button>`).join('')}`);
@@ -293,23 +298,32 @@ function mediaHTML(p){const ms=p.media;let inner;
  else inner=`<img src="${mSrc(ms[0])}" style="filter:${fstyle(ms[0].filter)}" alt="" draggable="false">`;
  const sens=p.sens&&me().s.sensitive!=='more'&&!SENS_OK.has(p.id)?`<div class="sens-o">${ic('eyeoff',0,30)}<b>Sensitive content</b><small>This photo may contain sensitive content.</small><button class="btn sm sec" data-a="sens" data-id="${p.id}">See photo</button></div>`:'';
  return `<div class="media" data-id="${p.id}">${inner}${sens}</div>`}
-function likesHTML(p){const m=me();const n=(p.base||0)+p.likes.length;if(p.hideLikes||m.s.hideCounts)return `<span class="lc">${p.likes.includes(m.id)?'Liked by you and others':'Liked by others'}</span>`;return `<span class="lc">${fmt(n)} ${n===1?'like':'likes'}</span>`}
+function likesHTML(p){const m=me();const n=(p.base||0)+p.likes.length;if(p.hideLikes||m.s.hideCounts)return `<span class="lc">${p.likes.includes(m.id)?'Liked by you and others':'Liked by others'}</span>`;
+ if(!n)return '';const L=p.likes.filter(i=>U(i));const who=L.find(i=>i!==m.id&&m.following.includes(i))||L.find(i=>i!==m.id)||L[0];
+ if(!who)return `<span class="lc">${fmt(n)} ${n===1?'like':'likes'}</span>`;const o=n-1;
+ return `<span class="lc">Liked by ${who===m.id?'<b>you</b>':`<b data-a="prof" data-u="${who}">${esc(U(who).username)}</b>`}${o>0?` and <b>${fmt(o)} ${o===1?'other':'others'}</b>`:''}</span>`}
+function cmHTML(p){if(p.noComments)return '<span class="mutd">Comments are turned off</span>';const m=me(),L=visComments(p),nc=L.length;
+ const pv=L.slice(-2).map(c=>{const u=U(c.uid),lk=(c.likes||[]).includes(m.id);return `<div class="icm"><span><b data-a="prof" data-u="${u.id}">${esc(u.username)}</b> ${esc(c.text)}</span><button class="cl ${lk?'liked':''}" data-a="clike" data-id="${p.id}" data-c="${c.id}" aria-label="Like comment">${ic('heart',lk,14)}</button></div>`}).join('');
+ return pv+(nc>2?`<span class="vc" data-a="comments" data-id="${p.id}">View all ${nc} comments</span>`:`<span class="vc" data-a="comments" data-id="${p.id}">Add a comment…</span>`)}
+function rpLabel(p){const m=me();const w=(p.reposts||[]).find(i=>i!==p.uid&&i!==m.id&&m.following.includes(i)&&U(i));return w?`<div class="rpby">${ic('repost',0,14,2.2)} <b data-a="prof" data-u="${w}">${esc(U(w).username)}</b> reposted</div>`:''}
 function capHTML(p){const u=U(p.uid),raw=p.caption||'';const long=raw.length>110&&!EXP.has(p.id);const txt=long?raw.slice(0,100).trim()+'…':raw;
  const body=esc(txt).replace(/#(\w+)/g,'<span class="tag" data-a="tag" data-q="$1">#$1</span>').replace(/@(\w[\w.]*)/g,'<span class="tag" data-a="mention" data-q="$1">@$1</span>');
  return `<b data-a="prof" data-u="${u.id}">${esc(u.username)}</b> ${body}${long?` <span class="mo" data-a="cmore" data-id="${p.id}">more</span>`:''}`}
 function postHTML(p){const u=U(p.uid),m=me();if(!u)return '';const liked=p.likes.includes(m.id),saved=m.saved.includes(p.id),nc=visComments(p).length;
- return `<article class="post" data-pid="${p.id}"><div class="ph">${av(u,34,storyState(u.id),'')}<div class="pn"><b data-a="prof" data-u="${u.id}">${esc(u.username)}${u.verified?VER:''}</b><small>${esc(p.audio&&p.type==='reel'?p.audio:p.loc||'')}</small></div><button data-a="more" data-id="${p.id}" aria-label="More options">${ic('more',0,22)}</button></div>
+ const rp=(p.reposts||[]).includes(m.id),np=(p.reposts||[]).length;
+ return `<article class="post" data-pid="${p.id}">${rpLabel(p)}<div class="ph">${av(u,34,storyState(u.id),'')}<div class="pn"><b data-a="prof" data-u="${u.id}">${esc(u.username)}${u.verified?VER:''}</b><small>${esc(p.audio&&p.type==='reel'?p.audio:p.loc||'')}</small></div><button data-a="more" data-id="${p.id}" aria-label="More options">${ic('more',0,22)}</button></div>
  ${mediaHTML(p)}
- <div class="acts">${p.media.length>1?`<div class="dots">${p.media.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}<button class="lk ${liked?'liked':''}" data-a="like" data-id="${p.id}" aria-label="Like">${ic('heart',liked,26)}</button><button data-a="comments" data-id="${p.id}" aria-label="Comment">${ic('comment',0,26)}</button><button data-a="share" data-id="${p.id}" aria-label="Share">${ic('sendp',0,26)}</button><span class="sp"></span><button class="svb" data-a="save" data-id="${p.id}" aria-label="Save">${ic('bookmark',saved,26)}</button></div>
+ <div class="acts">${p.media.length>1?`<div class="dots">${p.media.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}<button class="lk ${liked?'liked':''}" data-a="like" data-id="${p.id}" aria-label="Like">${ic('heart',liked,26)}</button><button data-a="comments" data-id="${p.id}" aria-label="Comment">${ic('comment',0,26)}<span class="cn rcc">${nc||''}</span></button><button class="rpb ${rp?'on':''}" data-a="repost" data-id="${p.id}" aria-label="Repost">${ic('repost',0,26)}<span class="cn rpc">${np||''}</span></button><button data-a="share" data-id="${p.id}" aria-label="Share">${ic('sendp',0,26)}</button><span class="sp"></span><button class="svb" data-a="save" data-id="${p.id}" aria-label="Save">${ic('bookmark',saved,26)}</button></div>
  <div class="pt lt">${likesHTML(p)}</div><div class="pt cap">${capHTML(p)}</div>
- <div class="pt cmc">${p.noComments?'<span class="mutd">Comments are turned off</span>':nc?`<span class="vc" data-a="comments" data-id="${p.id}">View all ${nc} comment${nc>1?'s':''}</span>`:`<span class="vc" data-a="comments" data-id="${p.id}">Add a comment…</span>`}</div>
+ <div class="pt cmc">${cmHTML(p)}</div>
  <div class="pt"><time>${ago(p.ts)}</time></div></article>`}
 function updPost(id){const p=Pst(id);if(!p)return;const m=me(),liked=p.likes.includes(m.id),saved=m.saved.includes(id),nc=visComments(p).length;
  $$(`[data-pid="${id}"]`).forEach(b=>{const rl=b.classList.contains('reel');const lk=$('.lk',b);if(lk){lk.classList.toggle('liked',liked);lk.innerHTML=ic('heart',liked,rl?30:26)+(rl?`<span>${p.hideLikes||m.s.hideCounts?'Like':fmt((p.base||0)+p.likes.length)}</span>`:'')}
   const lt=$('.lt',b);if(lt)lt.innerHTML=likesHTML(p);
   const sv=$('.svb',b);if(sv)sv.innerHTML=ic('bookmark',saved,rl?28:26)+(rl?'<span>Save</span>':'');
-  const cc=$('.cmc',b);if(cc)cc.innerHTML=p.noComments?'<span class="mutd">Comments are turned off</span>':nc?`<span class="vc" data-a="comments" data-id="${id}">View all ${nc} comment${nc>1?'s':''}</span>`:`<span class="vc" data-a="comments" data-id="${id}">Add a comment…</span>`;
-  const rc=$('.rcc',b);if(rc)rc.textContent=nc})}
+  const cc=$('.cmc',b);if(cc)cc.innerHTML=cmHTML(p);
+  const rc=$('.rcc',b);if(rc)rc.textContent=rl&&p.noComments?'Off':(nc||(rl?'0':''));
+  const rb=$('.rpb',b);if(rb){rb.classList.toggle('on',(p.reposts||[]).includes(m.id));const c=$('.rpc',rb);if(c)c.textContent=(p.reposts||[]).length||(rl?'0':'')}})}
 function dropNotif(uid,fn){const L=DB.notifs[uid];if(L)DB.notifs[uid]=L.filter(n=>!fn(n))}
 function toggleLike(id,force){const p=Pst(id),m=me();if(!p)return;const i=p.likes.indexOf(m.id);if(force==='on'&&i>-1){updPost(id);return}
  if(i>-1){p.likes.splice(i,1);dropNotif(p.uid,n=>n.type==='like'&&n.from===m.id&&n.pid===id)}
@@ -317,7 +331,11 @@ function toggleLike(id,force){const p=Pst(id),m=me();if(!p)return;const i=p.like
  save();updPost(id);$$(`[data-pid="${id}"] .lk`).forEach(b=>{b.classList.add('bounce');setTimeout(()=>b.classList.remove('bounce'),460)})}
 function likeBurst(box){const b=document.createElement('div');b.className='burst';b.innerHTML=ic('heart',1,100,0);box.append(b);setTimeout(()=>b.remove(),900);const id=box.dataset.id||(box.closest('[data-pid]')||{dataset:{}}).dataset.pid;if(id&&id!=='prev')toggleLike(id,'on')}
 ACT.like=el=>toggleLike(el.dataset.id);
-ACT.save=el=>{const m=me(),id=el.dataset.id,i=m.saved.indexOf(id);if(i>-1){m.saved.splice(i,1);toast('Removed from saved')}else{m.saved.push(id);toast('Saved')}save();updPost(id);if(RENDERED.profile&&PTAB==='saved')renderProfile()};
+ACT.repost=el=>{const id=el.dataset.id,p=Pst(id),m=me();if(!p)return;if(p.uid===m.id)return toast("You can't repost your own post");p.reposts=p.reposts||[];const i=p.reposts.indexOf(m.id);
+ if(i>-1){p.reposts.splice(i,1);dropNotif(p.uid,n=>n.type==='repost'&&n.from===m.id&&n.pid===id);toast('Repost removed')}
+ else{p.reposts.push(m.id);const o=U(p.uid);if(o&&!o.bot)addNotif(o.id,{type:'repost',from:m.id,pid:id});toast('Reposted to your profile')}
+ save();updPost(id);if(RENDERED.profile)renderProfile()};
+ACT.save=el=>{const m=me(),id=el.dataset.id,i=m.saved.indexOf(id);if(i>-1){m.saved.splice(i,1);toast('Removed from saved')}else{m.saved.push(id);toast('Saved')}save();updPost(id);refreshTop()};
 ACT.sens=el=>{SENS_OK.add(el.dataset.id);const b=el.closest('.sens-o');b&&b.remove()};
 ACT.cmore=el=>{const id=el.dataset.id;EXP.add(id);$$(`[data-pid="${id}"] .cap`).forEach(c=>c.innerHTML=capHTML(Pst(id)))};
 function carIdx(c){return c.clientWidth?Math.round(c.scrollLeft/c.clientWidth):0}
@@ -347,7 +365,7 @@ ACT.cpost=el=>{const inp=el.tagName==='INPUT'?el:$('input',el.parentNode);const 
  p.comments.push({id:rid(),uid:m.id,text:txt,ts:Date.now(),likes:[]});{const o=U(p.uid);if(o&&!o.bot&&o.id!==m.id)addNotif(o.id,{type:'comment',from:m.id,pid:p.id,text:txt})}save();inp.value='';updCList(p.id);const l=$(`[data-cl="${p.id}"]`);l&&(l.scrollTop=l.scrollHeight);
  if(U(p.uid).bot&&Math.random()<.7)later(()=>{if(!Pst(p.id))return;p.comments.push({id:rid(),uid:p.uid,text:'@'+m.username+' '+['Thank you! 🙌','Appreciate it 🤍','So glad you like it!','😊😊'][rnd(4)],ts:Date.now(),likes:[]});save();updCList(p.id)},2500)};
 ACT.creply=el=>{const i=$('#cin');if(i){i.value='@'+el.dataset.u+' ';i.focus()}};
-ACT.clike=el=>{const p=Pst(el.dataset.id),c=p.comments.find(x=>x.id===el.dataset.c),m=me();const i=c.likes.indexOf(m.id);i>-1?c.likes.splice(i,1):c.likes.push(m.id);save();updCList(p.id)};
+ACT.clike=el=>{const p=Pst(el.dataset.id),c=p.comments.find(x=>x.id===el.dataset.c),m=me();const i=c.likes.indexOf(m.id);i>-1?c.likes.splice(i,1):c.likes.push(m.id);save();updCList(p.id);updPost(p.id)};
 ACT.cdel=async el=>{const p=Pst(el.dataset.id);p.comments=p.comments.filter(c=>c.id!==el.dataset.c);save();updCList(p.id);toast('Comment deleted')};
 
 /* ---- share ---- */
@@ -391,10 +409,10 @@ function openAbout(u){sheet(()=>{const st=pstats(u);const rows=[['Username','@'+
 const doFollow=(id,on)=>{const m=me(),u=U(id);const i=m.following.indexOf(id);if(on&&i<0){m.following.push(id);if(!u.followers.includes(m.id))u.followers.push(m.id);if(!u.bot)addNotif(id,{type:'follow',from:m.id})}else if(!on&&i>-1){m.following.splice(i,1);u.followers=u.followers.filter(x=>x!==m.id);m.closeFriends=m.closeFriends.filter(x=>x!==id);m.favorites=m.favorites.filter(x=>x!==id)}save()};
 
 /* ---- notifications ---- */
-function addNotif(uidd,n){const m=U(uidd);if(!m||!m.s)return;const s=m.s;if(s.pauseAll)return;const ok={like:s.nPosts,comment:s.nComments,follow:s.nPosts,mention:s.nComments,story:s.nStories,msg:s.nMsgs,live:s.nLive}[n.type];if(ok===false)return;if(m.blocked.includes(n.from))return;
- (DB.notifs[uidd]=DB.notifs[uidd]||[]).unshift(Object.assign({id:rid(),ts:Date.now(),read:false},n));save();if(DB.session===uidd){updBadges();const f=U(n.from);if(f&&n.type!=='msg')toast(f.username+' '+({like:'liked your post',comment:'commented on your post',follow:'started following you',mention:'mentioned you',story:'liked your story',live:'is live'}[n.type]||''))}}
+function addNotif(uidd,n){const m=U(uidd);if(!m||!m.s)return;const s=m.s;if(s.pauseAll)return;const ok={like:s.nPosts,comment:s.nComments,follow:s.nPosts,mention:s.nComments,story:s.nStories,msg:s.nMsgs,live:s.nLive,repost:s.nPosts}[n.type];if(ok===false)return;if(m.blocked.includes(n.from))return;
+ (DB.notifs[uidd]=DB.notifs[uidd]||[]).unshift(Object.assign({id:rid(),ts:Date.now(),read:false},n));save();if(DB.session===uidd){updBadges();const f=U(n.from);if(f&&n.type!=='msg')toast(f.username+' '+({like:'liked your post',comment:'commented on your post',follow:'started following you',mention:'mentioned you',story:'liked your story',live:'is live',repost:'reposted your post'}[n.type]||''))}}
 function openNotifs(){const m=me();
- page(()=>{const L=DB.notifs[m.id]||[];const row=n=>{const u=U(n.from);if(!u)return '';const p=n.pid&&Pst(n.pid);const tx={like:'liked your photo.',comment:'commented: '+esc(n.text||''),follow:'started following you.',mention:'mentioned you in a comment.',live:'started a live video.',story:'liked your story.'}[n.type]||'';const fb=m.following.includes(u.id);
+ page(()=>{const L=DB.notifs[m.id]||[];const row=n=>{const u=U(n.from);if(!u)return '';const p=n.pid&&Pst(n.pid);const tx={like:'liked your photo.',comment:'commented: '+esc(n.text||''),follow:'started following you.',mention:'mentioned you in a comment.',live:'started a live video.',story:'liked your story.',repost:'reposted your post.'}[n.type]||'';const fb=m.following.includes(u.id);
   return `<div class="row" data-a="${p?'openpost':'prof'}" data-id="${p?p.id:''}" data-u="${u.id}" style="cursor:pointer">${av(u,44,storyState(u.id))}<div class="gr"><span><b style="display:inline">${esc(u.username)}</b> ${tx} <small style="display:inline">${ago(n.ts,1)}</small></span></div>${n.type==='follow'?`<button class="btn sm ${fb?'sec':''}" data-a="follow" data-u="${u.id}">${fb?'Following':'Follow back'}</button>`:p?`<img src="${mSrc(p.media[0])}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:4px">`:''}</div>`};
   const nw=L.filter(n=>!n.read),od=L.filter(n=>n.read);
   return hdr(T('notifs'))+`<div class="pgb">${!L.length?'<div class="empty"><h3>No notifications yet</h3>When people interact with you, you\'ll see it here.</div>':(nw.length?`<div class="sec-t">New</div>${nw.map(row).join('')}`:'')+(od.length?`<div class="sec-t">Earlier</div>${od.map(row).join('')}`:'')}</div>`});
@@ -523,16 +541,23 @@ ACT.note=async(el,e)=>{e.stopPropagation();const m=me();const cur=noteTxt(m.note
 
 /* ================= DIRECT MESSAGES ================= */
 let chatOpen=null,REPLY=null,REC=null,DMT='primary',DMQ='',CHATN=0,NEWN=0;const TYPING={};
+const hm=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+const dayLbl=t=>{const d=new Date(t),n=new Date();if(d.toDateString()===n.toDateString())return 'Today';if(new Date(n-864e5).toDateString()===d.toDateString())return 'Yesterday';return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',year:d.getFullYear()===n.getFullYear()?undefined:'numeric'})};
+const fmtSz=n=>n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
+const callTxt=x=>{const k=x.video?'video call':'voice call',mine=x.from===me().id;return x.res==='missed'?(mine?'No answer':'Missed '+k):x.res==='declined'?'Call declined':(x.video?'Video call':'Voice call')+(x.dur?' · '+fmtT(x.dur):'')};
 const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-const VP={mid:null,t0:0,dur:0,raf:0,
- toggle(mid,dur){if(this.mid===mid){this.stop();return}this.stop();this.mid=mid;this.dur=dur;this.t0=performance.now();const tick=()=>{if(this.mid!==mid)return;const el=(performance.now()-this.t0)/1e3;if(el>=dur){this.stop();return}this.paint(el);this.raf=requestAnimationFrame(tick)};this.raf=requestAnimationFrame(tick);this.paint(0)},
- stop(){cancelAnimationFrame(this.raf);const m=this.mid;this.mid=null;if(m)this.paint(null,m)},
- repaint(){if(this.mid)this.paint((performance.now()-this.t0)/1e3)},
+const VP={mid:null,t0:0,dur:0,raf:0,a:null,
+ toggle(mid,dur){if(this.mid===mid){this.stop();return}this.stop();const c=conv(chatOpen),x=c&&c.msgs.find(y=>y.id===mid);this.mid=mid;this.dur=dur;this.t0=performance.now();
+  if(x&&x.src){const a=this.a=new Audio(x.src);a.onended=()=>{if(this.mid===mid)this.stop()};a.play().catch(()=>{toast("Couldn't play this voice message");if(this.mid===mid)this.stop()})}
+  const tick=()=>{if(this.mid!==mid)return;const el=this.cur();if(!this.a&&el>=dur){this.stop();return}this.paint(Math.min(el,dur));this.raf=requestAnimationFrame(tick)};this.raf=requestAnimationFrame(tick);this.paint(0)},
+ cur(){return this.a&&isFinite(this.a.currentTime)?this.a.currentTime:(performance.now()-this.t0)/1e3},
+ stop(){cancelAnimationFrame(this.raf);if(this.a){try{this.a.pause()}catch(e){}this.a=null}const m=this.mid;this.mid=null;if(m)this.paint(null,m)},
+ repaint(){if(this.mid)this.paint(Math.min(this.cur(),this.dur))},
  paint(el,mid=this.mid){const v=$(`.bub[data-mid="${mid}"] .vm`);if(!v)return;const d=+v.dataset.d,on=el!=null;v.classList.toggle('pl',on);const b=$('.pb',v);if(b)b.innerHTML=ic(on?'pause':'play',0,18);const t=$('.vt',v);if(t)t.textContent=on?fmtT(el)+' / '+fmtT(d):fmtT(d);$$('.wv i',v).forEach((x,i,a)=>{x.style.opacity=on&&i/a.length<=el/d?1:.45})}};
 const THEMES=[['Blue',''],['Purple','#8134af'],['Pink','#dd2a7b'],['Orange','#f58529'],['Green','#1ba85f'],['Teal','#0aa5a5'],['Red','#e0245e']];
 const ckey=o=>me().id+'|'+o;
 function conv(o,create){const k=ckey(o);let c=DB.dms[k];if(!c&&create)c=DB.dms[k]={id:rid(),with:o,tab:'primary',msgs:[],theme:'',muted:false,vanish:false};return c}
-const prevText=x=>x.del?'Message unsent':x.t==='img'?'Photo':x.t==='voice'?'Voice message':x.t==='post'?'Post':x.t==='story'?(x.from===me().id?'You replied to a story: ':'Replied to your story: ')+(x.text||''):x.text||'';
+const prevText=x=>x.del?'Message unsent':x.t==='img'?'Photo':x.t==='voice'?'Voice message':x.t==='file'?'File: '+(x.name||''):x.t==='call'?callTxt(x):x.t==='post'?'Post':x.t==='story'?(x.from===me().id?'You replied to a story: ':'Replied to your story: ')+(x.text||''):x.text||'';
 function sendMsg(o,msg){const m=me(),c=conv(o,true);const mm=Object.assign({id:rid(),from:m.id,ts:Date.now(),react:{},t:'text'},msg);if(c.vanish)mm.vanish=true;c.msgs.push(mm);if(c.tab==='requests')c.tab='primary';save();chatUpd(o,true);inboxUpd();if(U(o).bot)botReply(o,mm);return mm}
 function botReply(o,mm){const m=me(),b=U(o);if(m.blocked.includes(o)||m.restricted.includes(o))return;
  later(()=>{if(DB.session!==m.id)return;const c=conv(o);if(!c)return;if(m.s.readReceipts){mm.seen=true;save();chatUpd(o)}
@@ -543,7 +568,8 @@ function botReply(o,mm){const m=me(),b=U(o);if(m.blocked.includes(o)||m.restrict
 const chatStatus=u=>{const m=me();if(!m.s.activity)return '';if(u.online)return 'Active now';return 'Active '+(1+(u.seed%7))+'h ago'};
 function msgsHTML(o){const m=me(),c=conv(o);if(!c)return '';let h='',lt=0;
  if(!c.msgs.length)h=`<div class="empty" style="margin:auto">${av(U(o),80)}<h3 style="margin-top:10px">${esc(U(o).name)}</h3>${esc(U(o).username)} · Gramly<br>Say hi 👋</div>`;
- c.msgs.forEach(x=>{if(x.ts-lt>36e5)h+=`<div class="tm">${new Date(x.ts).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})}</div>`;lt=x.ts;h+=bubHTML(c,x,m)});
+ h=`<div class="e2n">🔒 Messages are end-to-end encrypted. Only you and ${esc(U(o).name||U(o).username)} can read them.</div>`+h;
+ c.msgs.forEach(x=>{if(new Date(x.ts).toDateString()!==new Date(lt||0).toDateString())h+=`<div class="tm">${dayLbl(x.ts)}</div>`;lt=x.ts;h+=bubHTML(c,x,m)});
  const lastMine=[...c.msgs].reverse().find(x=>x.from===m.id&&!x.del);if(lastMine&&lastMine.seen&&m.s.readReceipts&&c.msgs[c.msgs.length-1]===lastMine)h+='<div class="seen">Seen</div>';
  if(TYPING[o])h+='<div class="typ"><i></i><i></i><i></i></div>';return h}
 function bubHTML(c,x,m){const mine=x.from===m.id;if(x.del)return `<div class="bub ${mine?'me':''} del">${mine?'You unsent a message':'Message unsent'}</div>`;
@@ -551,10 +577,12 @@ function bubHTML(c,x,m){const mine=x.from===m.id;if(x.del)return `<div class="bu
  let cls='bub '+(mine?'me':'')+(Object.keys(x.react||{}).length?' hasrx':''),body;
  if(x.t==='img'){cls+=' pic';body=`<img class="mi" src="${x.src}" alt="Photo">`}
  else if(x.t==='voice')body=`<div class="vm" data-a="vplay" data-d="${x.dur}"><span class="pb">${ic('play',0,18)}</span><div class="wv">${Array.from({length:22},(_,i)=>`<i style="height:${6+((i*7+x.dur*3)%15)}px;opacity:.45"></i>`).join('')}</div><span class="vt">${fmtT(x.dur)}</span></div>`;
+ else if(x.t==='file'){cls+=' fl';body=`<a class="fm" href="${x.src}" download="${esc(x.name||'file')}">${ic('dl',0,22)}<span><b>${esc(x.name||'file')}</b><small>${fmtSz(x.size||0)} · Tap to save</small></span></a>`}
+ else if(x.t==='call'){cls+=' cl2';body=`<span class="cli">${ic(x.video?'video':'phone',0,18)}</span> ${esc(callTxt(x))}`}
  else if(x.t==='post'){const p=Pst(x.postId);cls+=' pc';body=p?`<div data-a="openpost" data-id="${p.id}"><img src="${mSrc(p.media[0])}" alt="" style="filter:${fstyle(p.media[0].filter)}"><div><b>${esc(U(p.uid).username)}</b> ${esc((p.caption||'').slice(0,50))}</div></div>`:'<div><i>Post unavailable</i></div>'}
  else if(x.t==='story')body=`<div class="q">${mine?'You replied to a story':'Replied to your story'}</div>${esc(x.text||'')}`;
  else body=q+esc(x.text||'');
- const rx=Object.values(x.react||{});return `<div class="${cls}" data-mid="${x.id}">${body}${rx.length?`<span class="rx">${rx.join('')}</span>`:''}</div>`}
+ const rx=Object.values(x.react||{});return `<div class="${cls}" data-mid="${x.id}">${body}<span class="mtm">${hm(x.ts)}</span>${rx.length?`<span class="rx">${rx.join('')}</span>`:''}</div>`}
 function nearBottom(b){return b.scrollHeight-b.scrollTop-b.clientHeight<80}
 function newBtn(k){NEWN=k;const e=$('#nmb');if(e){e.classList.toggle('hide',!k);e.textContent=k>1?k+' new messages ↓':'New message ↓'}}
 function chatUpd(o,force){if(chatOpen!==o)return;const b=$('#cm');if(!b)return;const c=conv(o);const fresh=c?c.msgs.slice(CHATN).filter(x=>x.from!==me().id).length:0;const stick=force||nearBottom(b),top=b.scrollTop;b.innerHTML=msgsHTML(o);CHATN=c?c.msgs.length:0;
@@ -578,24 +606,34 @@ ACT.openchat=el=>{closeSheets();const o=el.dataset.u;if(chatOpen===o){while(PG.l
 const reqBar=o=>`<div class="vanb" style="background:var(--sec);color:var(--fg);padding:10px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap">${esc(U(o).name)} wants to send you a message. <button class="btn sm" data-a="reqacc" data-u="${o}">Accept</button><button class="btn sm sec" data-a="reqdel" data-u="${o}">Delete</button></div>`;
 ACT.reqacc=el=>{const c=conv(el.dataset.u);c.tab='primary';save();refreshTop();inboxUpd();toast('Request accepted')};
 ACT.reqdel=el=>{delete DB.dms[ckey(el.dataset.u)];save();popPage();inboxUpd();toast('Request deleted')};
-function compHTML(o){const u=U(o);return `${REPLY?`<div class="rpv"><div>Replying to ${REPLY.from===me().id?'yourself':esc(u.username)}: ${esc(prevText(REPLY))}</div><button data-a="rpx" aria-label="Cancel reply">${ic('x',0,18)}</button></div>`:''}<div class="comp"><button data-a="cimg" aria-label="Camera" style="width:36px;height:36px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center">${ic('cam',0,20)}</button><div class="in"><input id="cmi" data-input="cin" data-enter="csend" data-u="${o}" placeholder="Message…" maxlength="1000" autocomplete="off"><span class="a1" style="gap:12px;display:flex"><button data-a="crec" aria-label="Voice message">${ic('mic',0,22)}</button><button data-a="cimg" aria-label="Gallery">${ic('image',0,22)}</button><button data-a="cheart" data-u="${o}" aria-label="Send heart">${ic('heart',0,22)}</button></span><button class="a2" style="color:var(--blue);font-weight:600;padding:6px 10px" data-a="csend" data-u="${o}">Send</button></div></div>`}
-function chatHead(o){const m=me(),u=U(o),cc=conv(o,true);return `<div class="pgh"><button data-a="back" aria-label="Back">${ic('back',0,26)}</button><div class="row" style="flex:1;padding:0;cursor:pointer;min-width:0" data-a="prof" data-u="${o}">${av(u,36,storyState(o),m.s.activity&&u.online?'<i class="on" style="width:11px;height:11px"></i>':'')}<div class="gr"><b style="display:flex;gap:4px;align-items:center">${esc(u.name||u.username)}${u.verified?VER:''}</b><small>${esc(chatStatus(u))}</small></div></div><button data-a="vcall" aria-label="Call">${ic('phone',0,22)}</button><button data-a="vcall" aria-label="Video call">${ic('video',0,24)}</button><button data-a="cinfo" data-u="${o}" aria-label="Details">${ic('info',0,24)}</button></div>${cc.vanish?'<div class="vanb">Vanish mode is on · messages disappear after you leave the chat</div>':''}${cc.tab==='requests'?reqBar(o):''}`}
+function compHTML(o){const u=U(o);return `${REPLY?`<div class="rpv"><div>Replying to ${REPLY.from===me().id?'yourself':esc(u.username)}: ${esc(prevText(REPLY))}</div><button data-a="rpx" aria-label="Cancel reply">${ic('x',0,18)}</button></div>`:''}<div class="comp"><button data-a="ccam" aria-label="Camera" style="width:36px;height:36px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center">${ic('cam',0,20)}</button><div class="in"><input id="cmi" data-input="cin" data-enter="csend" data-u="${o}" placeholder="Message…" maxlength="1000" autocomplete="off"><span class="a1" style="gap:12px;display:flex"><button data-a="crec" aria-label="Voice message">${ic('mic',0,22)}</button><button data-a="cimg" aria-label="Gallery">${ic('image',0,22)}</button><button data-a="cfile" aria-label="Attach file">${ic('clip',0,22)}</button></span><button class="a2" style="color:var(--blue);font-weight:600;padding:6px 10px" data-a="csend" data-u="${o}">Send</button></div></div>`}
+function chatHead(o){const m=me(),u=U(o),cc=conv(o,true);return `<div class="pgh"><button data-a="back" aria-label="Back">${ic('back',0,26)}</button><div class="row" style="flex:1;padding:0;cursor:pointer;min-width:0" data-a="prof" data-u="${o}">${av(u,36,storyState(o),m.s.activity&&u.online?'<i class="on" style="width:11px;height:11px"></i>':'')}<div class="gr"><b style="display:flex;gap:4px;align-items:center">${esc(u.name||u.username)}${u.verified?VER:''}</b><small>${esc(chatStatus(u))}</small></div></div><button data-a="vcall" data-u="${o}" aria-label="Call">${ic('phone',0,22)}</button><button data-a="vcall" data-v="1" data-u="${o}" aria-label="Video call">${ic('video',0,24)}</button><button data-a="cinfo" data-u="${o}" aria-label="Details">${ic('info',0,24)}</button></div>${cc.vanish?'<div class="vanb">Vanish mode is on · messages disappear after you leave the chat</div>':''}${cc.tab==='requests'?reqBar(o):''}`}
 function openChat(o){const m=me(),u=U(o);if(!u)return;const c=conv(o,true);c.msgs.forEach(x=>{if(x.from!==m.id)x.read=true});save();chatOpen=o;REPLY=null;CHATN=c.msgs.length;NEWN=0;updBadges();inboxUpd();
  page(()=>`<div id="chh">${chatHead(o)}</div><div class="cmw"><div class="cm" id="cm" style="--tc:${conv(o,true).theme||'var(--blue)'}">${msgsHTML(o)}</div><button class="nmb hide" id="nmb" data-a="nmbgo"></button></div><div id="cmp">${compHTML(o)}</div>`,
  {chat:o,
   after:()=>{const b=$('#cm');b.scrollTop=b.scrollHeight;b.onscroll=()=>{if(NEWN&&nearBottom(b))newBtn(0)}},
   onrefresh:()=>{if(chatOpen!==o||!$('#chh'))return;$('#chh').innerHTML=chatHead(o);$('#cm').style.setProperty('--tc',conv(o,true).theme||'var(--blue)');chatUpd(o)},
   onclose:()=>{const cc=conv(o);if(cc&&cc.vanish){cc.msgs=cc.msgs.filter(x=>!x.vanish);save()}VP.stop();stopRec();newBtn(0);const nx=[...PG].reverse().find(p=>p.chat);chatOpen=nx?nx.chat:null;REPLY=null;if(nx){const c2=conv(nx.chat);CHATN=c2?c2.msgs.length:0}inboxUpd();updBadges()}})}
-ACT.vcall=()=>toast('Calls are not available in this demo');
 ACT_IN.cin=el=>el.closest('.comp').classList.toggle('has',!!el.value.trim());
 ACT.csend=el=>{const o=el.dataset.u,inp=$('#cmi');const v=inp.value.trim();if(!v)return;sendMsg(o,{text:v,reply:REPLY?REPLY.id:undefined});REPLY=null;$('#cmp').innerHTML=compHTML(o);$('#cmi').focus()};
-ACT.cheart=el=>sendMsg(el.dataset.u,{text:'❤️'});
-ACT.cimg=()=>pickImages(false,800,([s])=>sendMsg(chatOpen,{t:'img',src:s}));
+ACT.cimg=()=>{const o=chatOpen;pickImages(false,800,([s])=>sendMsg(o,{t:'img',src:s}))};
+const rdURL=f=>new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=j;fr.readAsDataURL(f)});
+ACT.ccam=()=>{const o=chatOpen,f=$('#camIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file)return;try{const s=await scaleImg(await rdURL(file),me().s.dataSaver?640:800);if(s)sendMsg(o,{t:'img',src:s});else toast("Couldn't read that photo")}catch(e){toast("Couldn't read that photo")}};f.click()};
+ACT.cfile=()=>{const o=chatOpen,f=$('#docIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file)return;if(file.size>1500000)return toast('File is too big (max 1.5 MB)');try{sendMsg(o,{t:'file',name:file.name.slice(0,80),size:file.size,mime:file.type||'',src:await rdURL(file)})}catch(e){toast("Couldn't read that file")}};f.click()};
 ACT.rpx=()=>{REPLY=null;$('#cmp').innerHTML=compHTML(chatOpen)};
-function stopRec(){if(REC){clearInterval(REC.iv);REC=null}}
-ACT.crec=()=>{if(REC)return;VP.stop();REC={t0:Date.now()};$('#cmp').innerHTML=`<div class="comp"><span style="width:10px;height:10px;border-radius:50%;background:var(--red);animation:tp 1s infinite"></span><b id="rect" style="flex:1">0:00</b><button class="btn sm sec" data-a="recx">Cancel</button><button class="btn sm" data-a="recok">Send</button></div>`;REC.iv=setInterval(()=>{const s=Math.floor((Date.now()-REC.t0)/1e3);const e=$('#rect');if(e)e.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(s>=60)ACT.recok()},500)};
-ACT.recx=()=>{stopRec();$('#cmp').innerHTML=compHTML(chatOpen)};
-ACT.recok=()=>{if(!REC)return;const d=Math.min(60,Math.max(1,Math.round((Date.now()-REC.t0)/1e3)));stopRec();const o=chatOpen;$('#cmp').innerHTML=compHTML(o);sendMsg(o,{t:'voice',dur:d})};
+function stopRec(){const r=REC;REC=null;if(r){clearInterval(r.iv);r.send=false;try{r.mr&&r.mr.state!=='inactive'&&r.mr.stop()}catch(e){}r.st&&r.st.getTracks().forEach(t=>t.stop())}}
+ACT.crec=async()=>{if(REC)return;VP.stop();if(!navigator.mediaDevices||!window.MediaRecorder)return toast("Voice messages aren't supported in this browser");
+ REC={busy:1};let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){REC=null;return toast('Allow microphone access to send voice messages')}
+ if(!REC){st.getTracks().forEach(t=>t.stop());return}
+ const mt=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+ let mr;try{mr=new MediaRecorder(st,mt?{mimeType:mt,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000})}catch(e){st.getTracks().forEach(t=>t.stop());REC=null;return toast("Couldn't start recording")}
+ const r=REC={t0:Date.now(),mr,st,ch:[],send:false,o:chatOpen};mr.ondataavailable=e=>{e.data&&e.data.size&&r.ch.push(e.data)};
+ mr.onstop=async()=>{st.getTracks().forEach(t=>t.stop());if(!r.send||!r.ch.length)return;try{const src=await rdURL(new Blob(r.ch,{type:mr.mimeType||mt||'audio/webm'}));sendMsg(r.o,{t:'voice',dur:r.d,src})}catch(e){toast("Couldn't send the voice message")}};
+ mr.start();
+ $('#cmp').innerHTML=`<div class="comp"><span style="width:10px;height:10px;border-radius:50%;background:var(--red);animation:tp 1s infinite"></span><b id="rect" style="flex:1">0:00</b><button class="btn sm sec" data-a="recx">Cancel</button><button class="btn sm" data-a="recok">Send</button></div>`;
+ r.iv=setInterval(()=>{const q=Math.floor((Date.now()-r.t0)/1e3);const e=$('#rect');if(e)e.textContent=fmtT(q);if(q>=60)ACT.recok()},500)};
+ACT.recx=()=>{stopRec();if(chatOpen)$('#cmp').innerHTML=compHTML(chatOpen)};
+ACT.recok=()=>{const r=REC;if(!r||!r.mr)return;const d=Math.min(60,Math.max(1,Math.round((Date.now()-r.t0)/1e3)));clearInterval(r.iv);REC=null;r.d=d;r.send=true;try{r.mr.stop()}catch(e){}if(chatOpen===r.o)$('#cmp').innerHTML=compHTML(r.o)};
 ACT.vplay=el=>{const b=el.closest('.bub');if(b)VP.toggle(b.dataset.mid,+el.dataset.d)};
 let LP=0,LPX=0,LPY=0,LPB=null;
 const lpCancel=()=>{clearTimeout(LP);LP=0};
@@ -690,15 +728,16 @@ new MutationObserver(()=>syncAudio()).observe($('#layer'),{childList:true});
 function reelHTML(p){const u=U(p.uid),m=me(),liked=p.likes.includes(m.id),sv=m.saved.includes(p.id),nc=visComments(p).length,fol=m.following.includes(u.id);
  const cap=esc(p.caption||'').replace(/#(\w+)/g,'<span class="tag" style="color:#fff;font-weight:600" data-a="tag" data-q="$1">#$1</span>');
  return `<section class="reel" data-pid="${p.id}" data-id="${p.id}"><div class="rv" style="background-image:url(${mSrc(p.media[0])});filter:${fstyle(p.media[0].filter)}"></div><div class="pausei">${ic('play',0,30)}</div>
- <div class="rside"><button class="lk ${liked?'liked':''}" data-a="like" data-id="${p.id}" aria-label="Like">${ic('heart',liked,30)}<span>${p.hideLikes||m.s.hideCounts?'Like':fmt((p.base||0)+p.likes.length)}</span></button><button data-a="comments" data-id="${p.id}" aria-label="Comments">${ic('comment',0,30)}<span class="rcc">${p.noComments?'Off':nc}</span></button><button data-a="share" data-id="${p.id}" aria-label="Share">${ic('sendp',0,28)}<span>Share</span></button><button class="svb" data-a="save" data-id="${p.id}" aria-label="Save">${ic('bookmark',sv,28)}<span>Save</span></button><button data-a="more" data-id="${p.id}" aria-label="More">${ic('more',0,24)}</button><div class="disc" style="background-image:url(${avSrc(u)})"></div></div>
- <div class="rbot"><div class="u">${av(u,34)}<span data-a="prof" data-u="${u.id}" style="cursor:pointer">${esc(u.username)}</span>${u.verified?VER:''}${u.id!==m.id?`<button class="fb" data-a="rfollow" data-u="${u.id}">${fol?'Following':'Follow'}</button>`:''}</div><div class="cp">${cap}</div><div class="au">${ic('music',0,14)} <span>${esc(p.audio||'Original audio')}</span></div></div><div class="rprog"></div></section>`}
-let RO;
-function renderReels(){const m=me();const oldTop=($('#rs')||{}).scrollTop||0;const rs=DB.posts.filter(p=>p.type==='reel'&&U(p.uid)&&!m.blocked.includes(p.uid)&&!m.muted.includes(p.uid)&&!m.hidden.includes(p.id)).sort((a,b)=>b.ts-a.ts);
- $('#v-reels').innerHTML=`<div class="rt"><span>Reels</span><button data-a="rmute" id="rmute" aria-label="Mute">${ic(RMUTE?'mute':'vol',0,24)}</button></div><div class="rs" id="rs">${rs.length?rs.map(reelHTML).join(''):'<div class="empty" style="margin:auto"><h3>No reels yet</h3>Create one from the + button.</div>'}</div>`;
+ <div class="rside"><button class="lk ${liked?'liked':''}" data-a="like" data-id="${p.id}" aria-label="Like">${ic('heart',liked,30)}<span>${p.hideLikes||m.s.hideCounts?'Like':fmt((p.base||0)+p.likes.length)}</span></button><button data-a="comments" data-id="${p.id}" aria-label="Comments">${ic('comment',0,30)}<span class="rcc">${p.noComments?'Off':nc}</span></button><button class="rpb ${(p.reposts||[]).includes(m.id)?'on':''}" data-a="repost" data-id="${p.id}" aria-label="Repost">${ic('repost',0,30)}<span class="rpc">${(p.reposts||[]).length}</span></button><button data-a="share" data-id="${p.id}" aria-label="Share">${ic('sendp',0,28)}<span>Share</span></button><button class="svb" data-a="save" data-id="${p.id}" aria-label="Save">${ic('bookmark',sv,28)}<span>Save</span></button><button data-a="more" data-id="${p.id}" aria-label="More">${ic('more',0,24)}</button><div class="disc" style="background-image:url(${avSrc(u)})"></div></div>
+ <div class="rbot"><div class="u">${av(u,34)}<span data-a="prof" data-u="${u.id}" style="cursor:pointer">${esc(u.username)}</span>${u.verified?VER:''}${u.id!==m.id&&!fol?`<button class="fb" data-a="rfollow" data-u="${u.id}">Follow</button>`:''}</div><div class="cp">${cap}</div><div class="au">${ic('music',0,14)} <span>${esc(p.audio||'Original audio')}</span></div></div><div class="rprog"></div></section>`}
+let RO,RTAB='reels';
+function renderReels(){const m=me();const oldTop=($('#rs')||{}).scrollTop||0;const rs=DB.posts.filter(p=>p.type==='reel'&&U(p.uid)&&!m.blocked.includes(p.uid)&&!m.muted.includes(p.uid)&&!m.hidden.includes(p.id)&&(RTAB!=='friends'||(p.uid!==m.id&&(m.following.includes(p.uid)||(p.reposts||[]).some(i=>m.following.includes(i)))))).sort((a,b)=>b.ts-a.ts);
+ $('#v-reels').innerHTML=`<div class="rt"><button data-a="tab" data-t="create" aria-label="Create">${ic('plus',0,28)}</button><div class="rtabs"><span class="${RTAB==='reels'?'on':''}" data-a="rtab" data-k="reels">Reels</span><span class="${RTAB==='friends'?'on':''}" data-a="rtab" data-k="friends">Friends</span></div><button data-a="rmute" id="rmute" aria-label="Mute">${ic(RMUTE?'mute':'vol',0,24)}</button></div><div class="rs" id="rs">${rs.length?rs.map(reelHTML).join(''):`<div class="empty" style="margin:auto"><h3>${RTAB==='friends'?'No reels from friends yet':'No reels yet'}</h3>${RTAB==='friends'?'Reels from people you follow appear here.':'Create one from the + button.'}</div>`}</div>`;
  if(RO)RO.disconnect();RO=new IntersectionObserver(es=>{es.forEach(e=>{e.target.classList.toggle('act',e.isIntersecting&&e.intersectionRatio>.6);if(!e.isIntersecting)e.target.classList.remove('paused')});syncAudio()},{root:$('#rs'),threshold:[0,.6,1]});$$('.reel').forEach(r=>RO.observe(r));const rsc=$('#rs');if(rsc&&oldTop)rsc.scrollTop=oldTop;syncAudio()}
+ACT.rtab=el=>{RTAB=el.dataset.k;renderReels()};
 ACT.rmute=()=>{if(!AUD.supported){toast("Sound isn't supported in this browser");return}RMUTE=!RMUTE;DB.rmute=RMUTE;save();AUD.unlock();$$('#rmute').forEach(b=>b.innerHTML=ic(RMUTE?'mute':'vol',0,24));syncAudio();toast(RMUTE?'Sound off':'Sound on')};
 ACT.svmus=()=>ACT.rmute();
-ACT.rfollow=el=>{const id=el.dataset.u,m=me();const on=!m.following.includes(id);doFollow(id,on);$$(`.fb[data-u="${id}"]`).forEach(b=>b.textContent=on?'Following':'Follow');if(RENDERED.home)renderHome(false,true)};
+ACT.rfollow=el=>{const id=el.dataset.u,m=me();const on=!m.following.includes(id);doFollow(id,on);$$(`.fb[data-u="${id}"]`).forEach(b=>on?b.remove():b.textContent='Follow');if(RENDERED.home)renderHome(false,true)};
 
 
 /* ================= CREATE ================= */
@@ -735,20 +774,26 @@ const hlHTML=(u,own)=>`<div class="hl">${own?`<div data-a="hlnew"><div class="c"
 const catList=['','Personal blog','Photographer','Artist','Musician/band','Writer','Chef','Fitness trainer','Travel blogger','Shop','Education','Entrepreneur'];
 function profBody(u){const m=me(),own=u.id===m.id,st=pstats(u),fol=m.following.includes(u.id),hasS=activeStories(u.id).length;
  if(!own&&m.blocked.includes(u.id))return `<div class="empty" style="padding-top:80px">${av(u,90)}<h3 style="margin-top:12px">${esc(u.username)}</h3>You blocked this account.<br><button class="btn sec" style="margin:16px auto 0;width:fit-content" data-a="unblock" data-u="${u.id}">Unblock</button></div>`;
- let tab=PTAB;if(!own&&tab==='saved')tab='posts';
+ let tab=PTAB;if(tab==='saved')tab='posts';
  let h=`<div class="pf"><div class="pf-top"><div data-a="${hasS?'story':own?'newstory':'noop'}" data-u="${u.id}" style="cursor:pointer">${av(u,86,storyState(u.id))}</div><div class="stats"><div><b>${fmt(st.posts)}</b><span>${T('posts')}</span></div><div data-a="flist" data-u="${u.id}" data-k="followers"><b>${fmt(st.followers)}</b><span>${T('followers')}</span></div><div data-a="flist" data-u="${u.id}" data-k="following"><b>${fmt(st.following)}</b><span>${T('following2')}</span></div></div></div></div>
  <div class="pbio"><span class="nm">${esc(u.name||u.username)}${u.verified?VER:''}${u.s&&u.s.private?ic('lock',0,14):''}</span>${u.cat?`<span class="cat">${esc(u.cat)}</span>`:''}${u.bio?esc(u.bio).replace(/#(\w+)/g,'<span class="tag" data-a="tag" data-q="$1">#$1</span>').replace(/@(\w[\w.]*)/g,'<span class="tag" data-a="mention" data-q="$1">@$1</span>'):''}${u.link?`<br><a href="https://${esc(u.link.replace(/^https?:\/\//,''))}" target="_blank" rel="noopener">${esc(u.link)}</a>`:''}</div>`;
- h+=own?`<div class="pact"><button class="btn sec" data-a="editprof">Edit profile</button><button class="btn sec" data-a="shareprof" data-u="${u.id}">Share profile</button>${m.s.pro?`<button class="btn sec" data-a="insights">Insights</button>`:''}</div>`:`<div class="pact"><button class="btn ${fol?'sec':''}" data-a="follow" data-u="${u.id}">${fol?'Following':'Follow'}</button><button class="btn sec" data-a="openchat" data-u="${u.id}">Message</button><button class="btn sec" style="flex:none;padding:7px 12px" data-a="shareprof" data-u="${u.id}" aria-label="Share">${ic('sendp',0,18)}</button></div>`;
+ h+=own?`<div class="pact"><button class="btn sec" data-a="editprof">Edit profile</button><button class="btn sec" data-a="shareprof" data-u="${u.id}">Share profile</button><button class="btn sec" style="flex:none;padding:7px 12px" data-a="discover" aria-label="Discover people">${ic('userplus',0,18)}</button>${m.s.pro?`<button class="btn sec" data-a="insights">Insights</button>`:''}</div>`:`<div class="pact"><button class="btn ${fol?'sec':''}" data-a="follow" data-u="${u.id}">${fol?'Following':'Follow'}</button><button class="btn sec" data-a="openchat" data-u="${u.id}">Message</button><button class="btn sec" style="flex:none;padding:7px 12px" data-a="shareprof" data-u="${u.id}" aria-label="Share">${ic('sendp',0,18)}</button></div>`;
  if(own||u.highlights.length)h+=hlHTML(u,own);
- const tabs=[['posts','grid'],['reels','reels']].concat(own?[['saved','bookmark']]:[]).concat([['tagged','tagu']]);
+ const tabs=[['posts','grid'],['reels','reels'],['reposts','repost'],['tagged','tagu']];
  h+=`<div class="ptabs">${tabs.map(([k,i])=>`<button class="${tab===k?'on':''}" data-a="ptab" data-k="${k}" aria-label="${k}">${ic(i,0,24)}</button>`).join('')}</div>`;
- let ps;if(tab==='posts')ps=DB.posts.filter(p=>p.uid===u.id&&p.type==='post').sort((a,b)=>b.ts-a.ts);else if(tab==='reels')ps=DB.posts.filter(p=>p.uid===u.id&&p.type==='reel').sort((a,b)=>b.ts-a.ts);else if(tab==='saved')ps=m.saved.map(Pst).filter(Boolean);else ps=DB.posts.filter(p=>(p.tags||[]).includes(u.id));
- h+=ps.length?gridHTML(ps,{sq:1}):`<div class="empty"><div style="margin:auto;width:62px;height:62px;border-radius:50%;border:2px solid var(--fg);display:flex;align-items:center;justify-content:center;margin-bottom:12px">${ic(tab==='saved'?'bookmark':tab==='tagged'?'tagu':tab==='reels'?'reels':'cam',0,30,1.6)}</div><h3>${tab==='saved'?'Save':tab==='tagged'?'Photos of you':own?'Share a photo':'No posts yet'}</h3>${tab==='saved'?'Save photos and videos that you want to see again.':tab==='tagged'?'When people tag you, it will show up here.':own?'When you share photos, they appear on your profile.':''}${own&&tab==='posts'?'<br><button class="btn" style="margin:14px auto 0;width:fit-content" data-a="tab" data-t="create">Share your first photo</button>':''}</div>`;
+ let ps;if(tab==='posts')ps=DB.posts.filter(p=>p.uid===u.id&&p.type==='post').sort((a,b)=>b.ts-a.ts);else if(tab==='reels')ps=DB.posts.filter(p=>p.uid===u.id&&p.type==='reel').sort((a,b)=>b.ts-a.ts);else if(tab==='reposts')ps=DB.posts.filter(p=>(p.reposts||[]).includes(u.id)&&U(p.uid)).sort((a,b)=>b.ts-a.ts);else ps=DB.posts.filter(p=>(p.tags||[]).includes(u.id));
+ h+=ps.length?gridHTML(ps,{sq:1}):`<div class="empty"><div style="margin:auto;width:62px;height:62px;border-radius:50%;border:2px solid var(--fg);display:flex;align-items:center;justify-content:center;margin-bottom:12px">${ic(tab==='reposts'?'repost':tab==='tagged'?'tagu':tab==='reels'?'reels':'cam',0,30,1.6)}</div><h3>${tab==='reposts'?'Reposts':tab==='tagged'?'Photos of you':own?'Share a photo':'No posts yet'}</h3>${tab==='reposts'?(own?'Posts you repost will show up here.':''):tab==='tagged'?'When people tag you, it will show up here.':own?'When you share photos, they appear on your profile.':''}${own&&tab==='posts'?'<br><button class="btn" style="margin:14px auto 0;width:fit-content" data-a="tab" data-t="create">Share your first photo</button>':''}</div>`;
  return h}
 function renderProfile(){const m=me(),v=$('#v-profile'),old=($('.scr',v)||{}).scrollTop||0;
- v.innerHTML=`<div class="ptop"><div class="un" data-a="acctsw" style="cursor:pointer">${m.s.private?ic('lock',0,16):''}${esc(m.username)}${m.verified?VER:''} ${ic('down',0,16,2.6)}</div><div><button data-a="tab" data-t="create" aria-label="Create">${ic('plus',0,26)}</button><button data-a="settings" aria-label="Menu">${ic('menu',0,26)}</button></div></div><div class="scr">${profBody(m)}</div>`;
+ v.innerHTML=`<div class="ptop"><div class="pl"><button data-a="tab" data-t="create" aria-label="Create">${ic('plus',0,26)}</button><div class="un" data-a="acctsw" style="cursor:pointer">${m.s.private?ic('lock',0,16):''}${esc(m.username)}${m.verified?VER:''} ${ic('down',0,16,2.6)}</div></div><div><button data-a="settings" aria-label="Menu">${ic('menu',0,26)}</button></div></div><div class="scr">${profBody(m)}</div>`;
  const s=$('.scr',v);if(s)s.scrollTop=old}
 ACT.noop=()=>{};
+ACT.nodemo=async()=>{const m=me();if(!await confirmM('Remove demo accounts?','You will unfollow the built-in sample accounts and their chats will be deleted.','Remove',true))return;
+ DB.users.filter(u=>u.bot&&m.following.includes(u.id)).forEach(b=>doFollow(b.id,false));m.favorites=m.favorites.filter(i=>!(U(i)||{}).bot);
+ Object.keys(DB.dms).forEach(k=>{if(k.startsWith(m.id+'|')){const o=U(DB.dms[k].with);if(o&&o.bot)delete DB.dms[k]}});
+ DB.notifs[m.id]=(DB.notifs[m.id]||[]).filter(n=>!(U(n.from)||{}).bot);save();refreshAll();inboxUpd();toast('Demo accounts removed')};
+ACT.discover=()=>page(()=>{const m=me();const L=DB.users.filter(u=>u.id!==m.id&&!m.following.includes(u.id)&&!m.blocked.includes(u.id)).sort((a,b)=>(a.bot?1:0)-(b.bot?1:0));
+ return `<div class="pgh"><button data-a="back" aria-label="Back">${ic('back',0,26)}</button><h2 class="l">Discover people</h2></div><div class="pgb">${L.map(x=>`<div class="row">${av(x,48,storyState(x.id))}<div class="gr" data-a="prof" data-u="${x.id}" style="cursor:pointer"><b style="display:flex;gap:4px;align-items:center">${esc(x.username)}${x.verified?VER:''}</b><small>${esc(x.name)}${x.bot?' · Demo account':''}</small></div><button class="btn sm" data-a="follow" data-u="${x.id}">Follow</button></div>`).join('')||'<div class="empty"><h3>No suggestions right now</h3></div>'}</div>`});
 ACT.settings=()=>openSettings();
 ACT.ptab=el=>{PTAB=el.dataset.k;if(RENDERED.profile)renderProfile();PG.forEach(p=>p.prof&&p.refresh())};
 function openProfile(id){const m=me();if(!U(id))return;if(id===m.id){closeAllPages();closeSheets();go('profile');return}
@@ -777,20 +822,21 @@ ACT.hlnext=async()=>{if(!HLSEL.size)return toast('Select at least one story');co
 ACT.hlopen=el=>{const u=U(el.dataset.u),h=u.highlights.find(x=>x.id===el.dataset.id);if(h)openStories([u.id],u.id,{items:h.items})};
 /* edit profile */
 function openEditProfile(){const m=me();
- page(()=>hdr('Edit profile',`<button data-a="epsave" style="width:auto;padding:0 12px;color:var(--blue);font-weight:700">Done</button>`)+`<div class="pgb"><div style="text-align:center;padding:18px" id="epav">${av(m,90)}<div><button data-a="epphoto" style="color:var(--blue);font-weight:600;margin-top:8px">Change profile photo</button></div></div><div style="padding:0 16px 24px;display:flex;flex-direction:column;gap:12px"><label>Name<input id="epn" value="${esc(m.name)}" maxlength="40"></label><label>Username<input id="epu" value="${esc(m.username)}" maxlength="30" autocapitalize="none"></label><label>Bio<textarea id="epb" rows="3" maxlength="150">${esc(m.bio)}</textarea></label><label>Link<input id="epl" value="${esc(m.link)}" maxlength="80" placeholder="yourwebsite.com"></label><label>Category<select id="epc">${catList.map(c=>`<option ${c===m.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label></div></div>`)}
+ page(()=>hdr('Edit profile',`<button data-a="epsave" style="width:auto;padding:0 12px;color:var(--blue);font-weight:700">Done</button>`)+`<div class="pgb"><div style="text-align:center;padding:18px" id="epav">${av(m,90)}<div><button data-a="epphoto" style="color:var(--blue);font-weight:600;margin-top:8px">Change profile photo</button></div></div><div style="padding:0 16px 24px;display:flex;flex-direction:column;gap:12px"><label>Name<input id="epn" value="${esc(m.name)}" maxlength="40"></label><label>Username<input id="epu" value="${esc(m.username)}" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" data-input="unfmt"></label><label>Bio<textarea id="epb" rows="3" maxlength="150">${esc(m.bio)}</textarea></label><label>Link<input id="epl" value="${esc(m.link)}" maxlength="80" placeholder="yourwebsite.com"></label><label>Category<select id="epc">${catList.map(c=>`<option ${c===m.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label></div></div>`)}
 ACT.editprof=()=>openEditProfile();
 ACT.epphoto=()=>pickImages(false,360,([s])=>{const m=me();m.avatar=s;save();$('#epav .av img').src=s;renderNav()});
 ACT.epsave=async()=>{const m=me(),n=$('#epn').value.trim(),un=$('#epu').value.trim().toLowerCase();
- if(!n)return toast('Name can\'t be empty');if(!/^[a-z0-9._]{3,30}$/.test(un))return toast('Username: 3–30 letters, numbers, . or _');if(DB.users.some(u=>u.username===un&&u.id!==m.id))return toast('That username is taken');if(un!==m.username&&DB.tok[m.id]){try{const f=await sbFindUser(un);if(f&&f.id!==m.id)return toast('That username is taken')}catch(e){return toast(sbErr(e))}}
+ if(!n)return toast('Name can\'t be empty');if(!unOK(un))return toast(UN_MSG);if(DB.users.some(u=>u.username===un&&u.id!==m.id))return toast('That username is taken');if(un!==m.username&&DB.tok[m.id]){try{const f=await sbFindUser(un);if(f&&f.id!==m.id)return toast('That username is taken')}catch(e){return toast(sbErr(e))}}
  Object.assign(m,{name:n,username:un,bio:$('#epb').value.trim(),link:$('#epl').value.trim(),cat:$('#epc').value});save();popPage();renderProfile();renderNav();if(RENDERED.home)renderHome(false,true);toast('Profile updated')};
 /* accounts */
-function openAccounts(){const m=me();sheet(()=>`<div class="sh-t">${esc(m.username)}</div>${DB.users.filter(u=>!u.bot).map(u=>`<button class="li" data-a="swacct" data-u="${u.id}">${av(u,44)}<div class="gr"><b>${esc(u.username)}</b><small>${esc(u.name)}</small></div><span class="rad ${u.id===m.id?'on':''}"></span></button>`).join('')}<button class="li" data-a="addacct" data-m="login">${ic('user',0,28)}<div class="gr" style="color:var(--blue);font-weight:600">Log into existing account</div></button><button class="li" data-a="addacct" data-m="signup">${ic('plus',0,28)}<div class="gr" style="color:var(--blue);font-weight:600">Create new account</div></button>`)}
+function openAccounts(){const m=me();sheet(()=>`<div class="sh-t">${esc(m.username)}</div>${devAccts().map(u=>`<button class="li" data-a="swacct" data-u="${u.id}">${av(u,44)}<div class="gr"><b>${esc(u.username)}</b><small>${esc(u.name)}</small></div><span class="rad ${u.id===m.id?'on':''}"></span></button>`).join('')}<button class="li" data-a="addacct" data-m="login">${ic('user',0,28)}<div class="gr" style="color:var(--blue);font-weight:600">Log into existing account</div></button><button class="li" data-a="addacct" data-m="signup">${ic('plus',0,28)}<div class="gr" style="color:var(--blue);font-weight:600">Create new account</div></button>`)}
 ACT.swacct=async el=>{const id=el.dataset.u,m=me(),u=U(id);if(id===m.id)return closeSheets();
- if(!u.s.savedLogin||(DB.tok[id]&&!(await sbToken(id)))||(!DB.tok[id]&&!u.pass)){closeSheets();const r=await ask('Log in as '+u.username,[{ph:'Password',type:'password'}],'Log in');if(!r)return;if(u.pass&&!DB.tok[id]){if(u.pass!==await hash(r[0]))return toast('Incorrect password')}else{try{DB.tok[id]=tokOf(await sbLogin(u.ae||synEmail(u.username),r[0]))}catch(e){return toast(e.message==='bad'?'Incorrect password':sbErr(e))}}}
+ if(!u.s.savedLogin||(DB.tok[id]&&!(await sbToken(id)))||(!DB.tok[id]&&!u.pass)){closeSheets();const r=await ask('Log in as '+u.username,[{ph:'Password',type:'password'}],'Log in');if(!r)return;if(u.pass&&!DB.tok[id]){if(u.pass!==await hash(r[0]))return toast('Incorrect password')}else{try{DB.tok[id]=tokOf(await sbLogin(u.ae||synEmail(u.username),r[0]));e2Login(id,r[0]).catch(()=>{})}catch(e){return toast(e.message==='bad'?'Incorrect password':sbErr(e))}}}
  DB.session=id;save();enterApp();toast('Switched to '+u.username)};
 ACT.addacct=el=>showAuth(el.dataset.m,true);
 
 /* ================= SETTINGS ================= */
+ACT_IN.unfmt=el=>{const v=el.value,f=unFmt(v);if(v!==f){const c=(el.selectionStart||v.length)-(v.length-f.length);el.value=f;try{el.setSelectionRange(c,c)}catch(e){}}};
 ACT_IN.filt=el=>{const q=el.value.toLowerCase();$$('.sg',el.closest('.sw,.pg')).forEach(b=>b.classList.toggle('hide',!b.dataset.n.includes(q)))};
 const SEL={msgReplies:['Messages and story replies',[['everyone','Everyone'],['followers','People you follow'],['off','No one']]],tags:['Tags and mentions',[['everyone','Everyone'],['followers','People you follow'],['off','No one']]],commentsWho:['Allow comments from',[['everyone','Everyone'],['followers','Followers'],['off','No one']]],sensitive:['Sensitive content control',[['less','Less'],['standard','Standard'],['more','More']]],lang:['Language',Object.entries(LANGS)],reminder:['Daily time reminder',[[0,'Off'],[15,'15 minutes'],[30,'30 minutes'],[60,'1 hour']]]};
 const selLabel=(k,v)=>{const o=SEL[k][1].find(x=>String(x[0])===String(v));return o?o[1]:''};
@@ -800,23 +846,24 @@ const sSel=(k,i,t)=>`<button class="sr" data-a="ssel" data-k="${k}">${ic(i,0,24)
 const sSec=(t,s)=>`<div class="sec-t">${t}</div>${s?`<div class="sec-s">${s}</div>`:''}`;
 const uRow=(u,btn)=>`<div class="row">${av(u,48)}<div class="gr" data-a="prof" data-u="${u.id}" style="cursor:pointer"><b>${esc(u.username)}</b><small>${esc(u.name)}</small></div>${btn||''}</div>`;
 const userList=(ids,btn,empty)=>ids.map(U).filter(Boolean).map(u=>uRow(u,btn(u))).join('')||`<div class="empty" style="padding:40px 30px">${empty}</div>`;
-const TITLES={root:T=>T('settings'),acct:()=>'Accounts Center',acct_profiles:()=>'Profiles',acct_personal:()=>'Personal details',acct_pass:()=>'Password and security',interact:()=>'How others can interact with you',hidden:()=>'Hidden words',restricted:()=>'Restricted accounts',what:()=>'What you see',muted:()=>'Muted accounts',favorites:()=>'Favorites',media:()=>'Your app and media',pro:()=>'For professionals',insights:()=>'Insights',activity:()=>'Your activity',time:()=>'Time spent',likes:()=>'Likes',comments:()=>'Comments',deleted:()=>'Recently deleted',notif:()=>'Notifications',privacy:()=>'Privacy and safety',cf:()=>'Close Friends',blocked:()=>'Blocked accounts',help:()=>'Help and info',status:()=>'Account status',archive:()=>'Archive'};
+const TITLES={root:T=>T('settings'),acct:()=>'Accounts Center',acct_profiles:()=>'Profiles',acct_personal:()=>'Personal details',acct_pass:()=>'Password and security',interact:()=>'How others can interact with you',hidden:()=>'Hidden words',restricted:()=>'Restricted accounts',what:()=>'What you see',muted:()=>'Muted accounts',favorites:()=>'Favorites',media:()=>'Your app and media',pro:()=>'For professionals',insights:()=>'Insights',activity:()=>'Your activity',time:()=>'Time spent',likes:()=>'Likes',comments:()=>'Comments',deleted:()=>'Recently deleted',notif:()=>'Notifications',privacy:()=>'Privacy and safety',cf:()=>'Close Friends',blocked:()=>'Blocked accounts',help:()=>'Help and info',status:()=>'Account status',archive:()=>'Archive',saved:()=>'Saved'};
 const SP={
 root(){const m=me();return `<div class="srch">${ic('search',0,18)}<input data-input="filt" placeholder="Search settings" aria-label="Search settings"></div>
- ${sSec('Your account')}${sRow('user2','Accounts Center','Profiles, personal details, security','acct')}
+ ${sSec('Your content')}${sRow('bookmark','Saved','Posts and reels you saved','saved')}${sSec('Your account')}${sRow('user2','Accounts Center','Profiles, personal details, security','acct')}
  ${sSec('How you use Gramly')}${sRow('at','How others can interact with you','Messages, tags, comments, hidden words','interact')}${sRow('eye','What you see','Favorites, muted, suggested content','what')}${sRow('gear','Your app and media','Theme, accessibility, language, data','media')}${sRow('chart','For professionals','Creator account and insights','pro')}
  ${sSec('Your activity')}${sRow('clock','Your activity','Time spent, likes, comments, deleted','activity')}${sRow('bell','Notifications','Push notification preferences','notif')}
  ${sSec('Who can see your content')}${sRow('lock','Privacy and safety','Private account, Close Friends, blocked','privacy')}
  ${sSec('More info and support')}${sRow('info','Help and info','Account status, privacy policy','help')}
  ${sSec('Login')}<button class="sr" data-a="addacct" data-m="signup">${ic('plus',0,24)}<div class="gr" style="color:var(--blue)">Add account</div></button><button class="sr" data-a="dologout">${ic('x',0,24)}<div class="gr" style="color:var(--red)">Log out ${esc(m.username)}</div></button>`},
+saved(){const ps=me().saved.map(Pst).filter(Boolean);return ps.length?gridHTML(ps,{sq:1}):`<div class="empty"><h3>Save</h3>Save photos and videos that you want to see again.</div>`},
 acct(){const m=me();return `<div style="text-align:center;padding:20px">${av(m,72)}<h3 style="margin-top:8px">${esc(m.name)}</h3><small class="mutd">@${esc(m.username)}</small></div>${sRow('user','Profiles','Your accounts on this device','acct_profiles')}${sRow('list','Personal details','Email, phone, birthday','acct_personal')}${sRow('shield','Password and security','Password, two-factor, saved login','acct_pass')}<button class="sr" data-a="dlinfo">${ic('dl',0,24)}<div class="gr">Download your information<small>Export your data as a JSON file</small></div>${ic('chev',0,16)}</button>`},
-acct_profiles(){const m=me();return DB.users.filter(u=>!u.bot).map(u=>uRow(u,`<span class="rad ${u.id===m.id?'on':''}"></span>`)).join('')+`<button class="sr" data-a="addacct" data-m="signup">${ic('plus',0,24)}<div class="gr" style="color:var(--blue)">Create new profile</div></button>`},
+acct_profiles(){const m=me();return devAccts().map(u=>uRow(u,`<span class="rad ${u.id===m.id?'on':''}"></span>`)).join('')+`<button class="sr" data-a="addacct" data-m="signup">${ic('plus',0,24)}<div class="gr" style="color:var(--blue)">Create new profile</div></button>`},
 acct_personal(){const m=me();const r=(k,l,v)=>`<button class="sr" data-a="pedit" data-k="${k}"><div class="gr"><small style="margin:0 0 2px">${l}</small>${esc(v)||'<span class="mutd">Add</span>'}</div>${ic('chev',0,16)}</button>`;return r('email','Email address',m.email)+r('phone','Phone number',m.s.phone)+r('dob','Birthday',m.s.dob)+r('country','Country or region',m.country)+`<div class="sec-s" style="padding-top:10px">Your birthday and contact info are never shown on your public profile.</div>`},
 acct_pass(){return `<button class="sr" data-a="chpass">${ic('key',0,24)}<div class="gr">Change password</div>${ic('chev',0,16)}</button>${sTog('twofa','shield','Two-factor authentication','Ask for a security code when you log in')}${sTog('savedLogin','lock','Saved login','Switch to this account without a password')}`},
 interact(){const m=me();return `${sSel('msgReplies','msg','Messages and story replies')}${sSel('tags','tag','Tags and mentions')}${sSel('commentsWho','comment','Comments')}${sRow('eyeoff','Hidden words',m.hiddenWords.length+' word'+(m.hiddenWords.length===1?'':'s'),'hidden')}${sRow('ban','Restricted accounts',m.restricted.length+' account'+(m.restricted.length===1?'':'s'),'restricted')}${sTog('limit','shield','Limit unwanted interactions','Temporarily limit comments and DMs from people who recently followed you')}`},
 hidden(){const m=me();return `${sTog('hiddenOn','eyeoff','Hide comments','Comments containing your words are hidden')}<button class="sr" data-a="hwadd">${ic('plus',0,24)}<div class="gr" style="color:var(--blue)">Add a word or phrase</div></button><div class="chips">${m.hiddenWords.map((w,i)=>`<span class="chip">${esc(w)} <button data-a="hwdel" data-i="${i}" aria-label="Remove">${ic('x',0,14)}</button></span>`).join('')||'<span class="sec-s">No custom words yet.</span>'}</div>`},
 restricted(){return userList(me().restricted,u=>`<button class="btn sm sec" data-a="unres" data-u="${u.id}">Unrestrict</button>`,'No restricted accounts.<br>Restrict someone from their profile menu.')},
-what(){const m=me();return `${sRow('star','Favorites',m.favorites.length+' account'+(m.favorites.length===1?'':'s'),'favorites')}${sRow('bell','Muted accounts',m.muted.length+' account'+(m.muted.length===1?'':'s'),'muted')}${sSel('sensitive','eyeoff','Suggested content')}${sTog('hideCounts','heart','Hide like and share counts','Only you will see total likes on your own posts')}`},
+what(){const m=me();return `${sRow('star','Favorites',m.favorites.length+' account'+(m.favorites.length===1?'':'s'),'favorites')}${sRow('bell','Muted accounts',m.muted.length+' account'+(m.muted.length===1?'':'s'),'muted')}${sSel('sensitive','eyeoff','Suggested content')}${sTog('hideCounts','heart','Hide like and share counts','Only you will see total likes on your own posts')}<button class="sr" data-a="nodemo">${ic('user',0,24)}<div class="gr">Remove demo accounts<small>Unfollow the built-in sample accounts and delete their chats</small></div></button>`},
 muted(){return userList(me().muted,u=>`<button class="btn sm sec" data-a="unmute" data-u="${u.id}">Unmute</button>`,'No muted accounts.')},
 favorites(){const m=me();return `<div class="sec-s" style="padding-top:12px">Posts from favorites show first via the Favorites feed.</div>`+m.following.map(U).filter(Boolean).map(u=>uRow(u,`<button data-a="favtg" data-u="${u.id}" aria-label="Favorite">${ic('star',m.favorites.includes(u.id),26)}</button>`)).join('')},
 media(){const th=DB.theme;return `${sSec('Theme')}<div class="seg">${[['light','Light'],['dark','Dark'],['system','System']].map(([k,l])=>`<button class="${th===k?'on':''}" data-a="theme" data-v="${k}">${l}</button>`).join('')}</div>${sTog('archive','clock','Archiving','Save expired stories to your archive')}${sTog('download','dl','Download photos','Allow saving your photos')}${sTog('reduceMotion','rot','Reduce motion','Turn off most animations')}${sSel('lang','globe','Language')}${sTog('dataSaver','chart','Data saver','Lower media quality and stop looping reel motion')}`},
@@ -852,7 +899,7 @@ ACT.dlinfo=()=>{const m=me();const d={account:{name:m.name,username:m.username,e
 ACT.pedit=async el=>{const m=me(),k=el.dataset.k;const top=k==='email'||k==='country';const v=top?m[k]:m.s[k];const ttl={email:'Email address',phone:'Phone number',dob:'Birthday',country:'Country or region'}[k];
  const r=await ask(ttl,[{ph:k==='dob'?'YYYY-MM-DD':'',val:v,type:k==='email'?'email':k==='dob'?'date':'text',max:60}],'Save');if(!r)return;
  if(k==='email'){if(!/^\S+@\S+\.\S+$/.test(r[0]))return toast('Enter a valid email');if(DB.users.some(u=>u.email===r[0].toLowerCase()&&u.id!==m.id))return toast('Email already in use');m.email=r[0].toLowerCase()}else if(k==='country')m.country=r[0];else m.s[k]=r[0];save();refreshTop();toast('Saved')};
-ACT.chpass=async()=>{const m=me();const r=await ask('Change password',[{ph:'Current password',type:'password'},{ph:'New password (6+ characters)',type:'password'},{ph:'Confirm new password',type:'password'}],'Update');if(!r)return;if(r[1].length<6)return toast('New password is too short');if(r[1]!==r[2])return toast('Passwords do not match');if(DB.tok[m.id]){let j;try{j=await sbLogin(m.ae||synEmail(m.username),r[0])}catch(e){return toast(e.message==='bad'?'Current password is incorrect':sbErr(e))}DB.tok[m.id]=tokOf(j);const u=await sbq('/auth/v1/user',{m:'PUT',b:{password:r[1]}}).catch(()=>null);if(!u||!u.ok)return toast('Could not change the password');return toast('Password updated')}if(m.pass!==await hash(r[0]))return toast('Current password is incorrect');m.pass=await hash(r[1]);save();toast('Password updated')};
+ACT.chpass=async()=>{const m=me();const r=await ask('Change password',[{ph:'Current password',type:'password'},{ph:'New password (6+ characters)',type:'password'},{ph:'Confirm new password',type:'password'}],'Update');if(!r)return;if(r[1].length<6)return toast('New password is too short');if(r[1]!==r[2])return toast('Passwords do not match');if(DB.tok[m.id]){let j;try{j=await sbLogin(m.ae||synEmail(m.username),r[0])}catch(e){return toast(e.message==='bad'?'Current password is incorrect':sbErr(e))}DB.tok[m.id]=tokOf(j);const u=await sbq('/auth/v1/user',{m:'PUT',b:{password:r[1]}}).catch(()=>null);if(!u||!u.ok)return toast('Could not change the password');if(DB.e2&&DB.e2[m.id]){try{DB.e2[m.id].wrap=await e2Wrap(DB.e2[m.id].priv,r[1]);save()}catch(e){}}return toast('Password updated')}if(m.pass!==await hash(r[0]))return toast('Current password is incorrect');m.pass=await hash(r[1]);save();toast('Password updated')};
 ACT.hwadd=async()=>{const r=await ask('Add hidden word',[{ph:'Word or phrase',max:30}],'Add');if(!r||!r[0])return;const m=me();if(!m.hiddenWords.includes(r[0].toLowerCase()))m.hiddenWords.push(r[0].toLowerCase());save();refreshTop();refreshAll()};
 ACT.hwdel=el=>{me().hiddenWords.splice(+el.dataset.i,1);save();refreshAll()};
 ACT.unres=el=>{const m=me();m.restricted=m.restricted.filter(x=>x!==el.dataset.u);save();refreshTop();toast('Unrestricted')};
@@ -899,16 +946,14 @@ async function sbResend(em){const r=await sbRaw('/auth/v1/resend',{m:'POST',b:{t
  if(!r.ok)throw new Error(r.s===429||/rate|seconds/i.test(sbMsg(r))?'Please wait a minute before asking for another code.':"Couldn't send the code. Try again in a minute.")}
 async function sbLogin(email,pw){const r=await sbRaw('/auth/v1/token?grant_type=password',{m:'POST',b:{email,password:pw}});if(!r.ok||!r.j||!r.j.access_token){if(/not confirmed/i.test(sbMsg(r))||(r.j&&r.j.error_code==='email_not_confirmed'))throw new Error('unconfirmed');throw new Error('bad')}return r.j}
 async function sbFindUser(un){const r=await sbRaw('/rest/v1/docs?select=id,data&coll=eq.profile&deleted=eq.false&data-%3E%3Eun=eq.'+encodeURIComponent(un)+'&limit=1');if(!r.ok)throw new Error('lookup');return(r.j&&r.j[0])||null}
-function pubOf(m){return Object.assign({un:m.username,name:m.name,bio:m.bio||'',link:m.link||'',cat:m.cat||'',country:m.country||'',avatar:m.avatar||null,seed:m.seed,joined:m.joined,note:m.note||null,cf:m.closeFriends||[],pro:!!(m.s&&m.s.pro)},isSynAe(m.ae)?{ae:m.ae||synEmail(m.username)}:{})}
-function userFromDoc(id,d){return mkUser({id,username:d.un,name:d.name,bio:d.bio,link:d.link,cat:d.cat,country:d.country,avatar:d.avatar,seed:d.seed||1,joined:d.joined||Date.now(),note:d.note||null,closeFriends:d.cf||[],ae:d.ae})}
-const BOTFOL=['b1','b2','b3','b4','b5','b6'];
-function followBots(u){BOTFOL.forEach(id=>{const b=U(id);if(!b)return;if(!u.following.includes(id))u.following.push(id);if(!b.followers.includes(u.id))b.followers.push(u.id)})}
+function pubOf(m){return Object.assign({pk:(DB.e2&&DB.e2[m.id]&&DB.e2[m.id].pub)||undefined,un:m.username,name:m.name,bio:m.bio||'',link:m.link||'',cat:m.cat||'',country:m.country||'',avatar:m.avatar||null,seed:m.seed,joined:m.joined,note:m.note||null,cf:m.closeFriends||[],pro:!!(m.s&&m.s.pro)},isSynAe(m.ae)?{ae:m.ae||synEmail(m.username)}:{})}
+function userFromDoc(id,d){return mkUser({pk:d.pk,id,username:d.un,name:d.name,bio:d.bio,link:d.link,cat:d.cat,country:d.country,avatar:d.avatar,seed:d.seed||1,joined:d.joined||Date.now(),note:d.note||null,closeFriends:d.cf||[],ae:d.ae})}
 /* build the list of cloud documents that belong to the current account */
 function synDocs(m){const M=new Map();const put=(coll,id,data,to)=>M.set(coll+'|'+id,{coll,id,data,to});
  put('profile',m.id,pubOf(m));
- const pv={saved:m.saved,hidden:m.hidden,muted:m.muted,blocked:m.blocked,restricted:m.restricted,favorites:m.favorites,closeFriends:m.closeFriends,hiddenWords:m.hiddenWords,s:Object.assign({},m.s,{time:undefined,_rem:undefined})};put('priv',m.id,pv);
- DB.posts.forEach(p=>{const o=U(p.uid);if(p.uid===m.id){const d=Object.assign({},p);delete d.likes;delete d.comments;put('post',p.id,d)}
-  if(o&&!o.bot){if(p.likes.includes(m.id))put('like',p.id+'|'+m.id,{pid:p.id});p.comments.forEach(c=>{if(c.uid===m.id)put('comment',c.id,{pid:p.id,text:c.text,ts:c.ts})})}});
+ const pv={saved:m.saved,hidden:m.hidden,muted:m.muted,blocked:m.blocked,restricted:m.restricted,favorites:m.favorites,closeFriends:m.closeFriends,hiddenWords:m.hiddenWords,s:Object.assign({},m.s,{time:undefined,_rem:undefined}),e2:(DB.e2&&DB.e2[m.id]&&DB.e2[m.id].wrap)?{pub:DB.e2[m.id].pub,wrap:DB.e2[m.id].wrap}:undefined};put('priv',m.id,pv);
+ DB.posts.forEach(p=>{const o=U(p.uid);if(p.uid===m.id){const d=Object.assign({},p);delete d.likes;delete d.comments;delete d.reposts;put('post',p.id,d)}
+  if(o&&!o.bot){if(p.likes.includes(m.id))put('like',p.id+'|'+m.id,{pid:p.id});if((p.reposts||[]).includes(m.id))put('like',p.id+'|'+m.id+'|r',{pid:p.id,r:1});p.comments.forEach(c=>{if(c.uid===m.id)put('comment',c.id,{pid:p.id,text:c.text,ts:c.ts})})}});
  m.following.forEach(id=>{const o=U(id);if(o&&!o.bot)put('follow',m.id+'|'+id,{to:id})});
  DB.stories.forEach(s=>{if(s.uid===m.id){const d=Object.assign({},s);delete d.likes;put('story',s.id,d)}});
  Object.entries(DB.dms).forEach(([k,c])=>{if(!k.startsWith(m.id+'|'))return;const o=U(c.with);if(!o||o.bot)return;c.msgs.forEach(x=>{if(x.from===m.id){const d=Object.assign({},x);delete d.read;put('msg',x.id,{m:d},c.with)}})});
@@ -917,12 +962,15 @@ let SYN={t:0,soon:0,busy:false,again:false,fail:0,quiet:false};
 function synOK(){const m=me();return !!(m&&DB.tok&&DB.tok[m.id]&&navigator.onLine!==false)}
 function synSoon(ms){if(!DB||!DB.session||!synOK())return;clearTimeout(SYN.soon);SYN.soon=setTimeout(synRun,ms||1200)}
 function synStop(){clearTimeout(SYN.t);clearTimeout(SYN.soon);SYN.t=0}
-function synLoop(){clearTimeout(SYN.t);SYN.t=setTimeout(async()=>{if(!document.hidden)await synRun();if(SYN.t)synLoop()},chatOpen?2000:Math.min(15000,4000+SYN.fail*3000))}
-function synStart(){synStop();if(!synOK())return;SYN.t=1;synLoop();synSoon(200)}
+function synLoop(){clearTimeout(SYN.t);SYN.t=setTimeout(async()=>{if(!document.hidden)await synRun();if(SYN.t)synLoop()},CL.s?1000:chatOpen?2000:Math.min(15000,4000+SYN.fail*3000))}
+function synStart(){synStop();if(!synOK())return;setTimeout(()=>{const u=DB&&DB.session;if(u&&DB.tok[u])e2Ensure(u).catch(()=>{})},2500);SYN.t=1;synLoop();synSoon(200)}
 async function synRun(){if(SYN.busy){SYN.again=true;return}if(!synOK())return;SYN.busy=true;const uid=DB.session,g=GEN;try{await synPush(uid,g);await synPull(uid,g);SYN.fail=0}catch(e){SYN.fail++}finally{SYN.busy=false;if(SYN.again){SYN.again=false;synSoon(400)}}}
 async function synPush(uid,g){const m=U(uid);if(!m)return;const cur=synDocs(m);const L=SYS.last[uid]=SYS.last[uid]||{};const out=[];
  for(const[k,d]of cur){const h=light(d.data);if(L[k]!==h)out.push({k,h,row:{coll:d.coll,id:d.id,to_uid:d.to||null,data:d.data,deleted:false}})}
  for(const k of Object.keys(L)){if(!cur.has(k)){const i=k.indexOf('|');out.push({k,h:null,row:{coll:k.slice(0,i),id:k.slice(i+1),to_uid:null,data:null,deleted:true}})}}
+ await E2.p[uid];
+ for(let j=out.length-1;j>=0;j--){const x=out[j];if(x.row.coll==='msg'&&x.row.data){try{await e2Peer(x.row.to_uid);const enc=await e2Enc(uid,x.row.to_uid,x.row.data);if(!enc){out.splice(j,1);continue}x.row.data=enc}catch(e){out.splice(j,1)}}}
+ if(g!==GEN||DB.session!==uid)return;
  if(!out.length)return;
  let i=0;while(i<out.length){let sz=0;const ch=[];while(i<out.length&&(ch.length<25)&&(sz<700000||!ch.length)){sz+=JSON.stringify(out[i].row).length;ch.push(out[i++])}
   const r=await sbq('/rest/v1/docs?on_conflict=coll,id',{m:'POST',h:{Prefer:'resolution=merge-duplicates,return=minimal'},b:ch.map(x=>x.row)});
@@ -933,7 +981,7 @@ async function synPush(uid,g){const m=U(uid);if(!m)return;const cur=synDocs(m);c
 async function synPull(uid,g){const first=!SYS.cur[uid];SYN.quiet=first;let cur=SYS.cur[uid]||'1970-01-01T00:00:00Z',n=0,since=Date.parse(cur)-5000;let ch={};
  while(n++<30){const r=await sbq('/rest/v1/docs?select=coll,id,owner,to_uid,data,deleted,updated_at&updated_at=gt.'+encodeURIComponent(new Date(Math.max(0,since)).toISOString())+'&order=updated_at.asc&limit=200');
   if(!r.ok)throw new Error('pull');if(g!==GEN||DB.session!==uid)return;const rows=r.j||[];if(!rows.length)break;
-  synApply(uid,rows,ch);const mx=rows[rows.length-1].updated_at;if(Date.parse(mx)>Date.parse(cur))cur=mx;since=Date.parse(cur);if(rows.length<200)break}
+  await e2Rows(uid,rows);if(g!==GEN||DB.session!==uid)return;synApply(uid,rows,ch);const mx=rows[rows.length-1].updated_at;if(Date.parse(mx)>Date.parse(cur))cur=mx;since=Date.parse(cur);if(rows.length<200)break}
  SYS.cur[uid]=cur;sysSave();SYN.quiet=false;synUI(ch)}
 const SYP={profile:0,post:1,story:2,follow:3,like:4,comment:5,msg:6,priv:7};
 function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]=SYS.last[uid]||{};const adopt=[];
@@ -943,11 +991,11 @@ function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]
   if(own&&L[key]!==undefined)continue;
   try{switch(r.coll){
   case 'profile':{if(own){if(!r.deleted&&d){const u=U(uid);if(u&&u.username!==d.un){/* keep local */}}adopt.push(key);break}
-   if(r.deleted||!d)break;let u=U(r.id);if(!u){u=userFromDoc(r.id,d);DB.users.push(u)}else Object.assign(u,{username:d.un,name:d.name,bio:d.bio,link:d.link,cat:d.cat,country:d.country,avatar:d.avatar,seed:d.seed||u.seed,joined:d.joined||u.joined,note:d.note||null,closeFriends:d.cf||[],ae:d.ae||u.ae});
+   if(r.deleted||!d||(d.ae&&isSynAe(d.ae)))break;let u=U(r.id);if(!u){u=userFromDoc(r.id,d);DB.users.push(u)}else Object.assign(u,{username:d.un,name:d.name,bio:d.bio,link:d.link,cat:d.cat,country:d.country,avatar:d.avatar,seed:d.seed||u.seed,joined:d.joined||u.joined,note:d.note||null,closeFriends:d.cf||[],ae:d.ae||u.ae,pk:d.pk||u.pk});
    if(u.s)u.s.pro=!!d.pro;ch.prof=1;break}
   case 'post':{if(own){if(!r.deleted&&d&&!Pst(r.id)){DB.posts.push(Object.assign({likes:[],comments:[]},d));ch.feed=1;adopt.push(key)}break}
    if(r.deleted||!d){if(Pst(r.id)){DB.posts=DB.posts.filter(p=>p.id!==r.id);const mm=me();mm.saved=mm.saved.filter(x=>x!==r.id);ch.feed=1;ch.del=r.id}break}
-   const p=Pst(r.id);if(p)Object.assign(p,d,{likes:p.likes,comments:p.comments});else DB.posts.push(Object.assign({likes:[],comments:[]},d));ch.feed=1;break}
+   const p=Pst(r.id);if(p)Object.assign(p,d,{likes:p.likes,comments:p.comments,reposts:p.reposts});else DB.posts.push(Object.assign({likes:[],comments:[]},d));ch.feed=1;break}
   case 'story':{if(own){if(!r.deleted&&d&&!DB.stories.some(s=>s.id===r.id)){DB.stories.push(Object.assign({likes:[]},d));adopt.push(key);ch.feed=1}break}
    if(r.deleted||!d){DB.stories=DB.stories.filter(s=>s.id!==r.id);ch.feed=1;break}
    if(d.ts&&Date.now()-d.ts>=864e5)break;const s=DB.stories.find(x=>x.id===r.id);if(s)Object.assign(s,d,{likes:s.likes});else DB.stories.push(Object.assign({likes:[]},d));ch.feed=1;break}
@@ -957,6 +1005,11 @@ function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]
    else{if(!a.following.includes(tid))a.following.push(tid);if(!bb.followers.includes(a.id)){bb.followers.push(a.id);if(tid===uid&&!q)addNotif(uid,{type:'follow',from:a.id,k:key})}}
    ch.prof=1;ch.feed=1;break}
   case 'like':{const pid=d?d.pid:r.id.split('|')[0],p=Pst(pid);if(!p)break;
+   if(r.id.split('|')[2]==='r'){p.reposts=p.reposts||[];
+    if(own){if(!r.deleted&&d&&!p.reposts.includes(uid)){p.reposts.push(uid);adopt.push(key);ch.prof=1;(ch.upd=ch.upd||new Set()).add(pid)}break}
+    if(r.deleted||!d){p.reposts=p.reposts.filter(x=>x!==r.owner);dropNotif(uid,n=>n.k===key)}
+    else if(!p.reposts.includes(r.owner)){p.reposts.push(r.owner);if(p.uid===uid&&!q)addNotif(uid,{type:'repost',from:r.owner,pid,k:key})}
+    (ch.upd=ch.upd||new Set()).add(pid);ch.prof=1;ch.feed=1;break}
    if(own){if(!r.deleted&&!p.likes.includes(uid)){p.likes.push(uid);adopt.push(key);(ch.upd=ch.upd||new Set()).add(pid)}break}
    if(r.deleted||!d){p.likes=p.likes.filter(x=>x!==r.owner);dropNotif(uid,n=>n.k===key)}
    else if(!p.likes.includes(r.owner)){p.likes.push(r.owner);if(p.uid===uid&&!q)addNotif(uid,{type:'like',from:r.owner,pid,k:key})}
@@ -966,10 +1019,10 @@ function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]
    if(own){if(!p.comments.some(c=>c.id===r.id)){p.comments.push({id:r.id,uid,text:d.text,ts:d.ts,likes:[]});adopt.push(key);(ch.cm=ch.cm||new Set()).add(p.id)}break}
    const c=p.comments.find(x=>x.id===r.id);if(c)c.text=d.text;else{p.comments.push({id:r.id,uid:r.owner,text:d.text,ts:d.ts,likes:[]});if(p.uid===uid&&!q)addNotif(uid,{type:'comment',from:r.owner,pid,text:d.text,k:key})}
    (ch.cm=ch.cm||new Set()).add(p.id);break}
-  case 'msg':{if(r.deleted||!d||!d.m)break;const o=own?r.to_uid:r.owner;if(!U(o))break;const k=uid+'|'+o;let c=DB.dms[k];
+  case 'msg':{if(r.deleted||!d||!d.m)break;const o=own?r.to_uid:r.owner;if(d.m.t==='sig'){if(!own)callSig(uid,o,d.m);break}if(!U(o))break;const k=uid+'|'+o;let c=DB.dms[k];
    if(!c)c=DB.dms[k]={id:rid(),with:o,tab:(own||m.following.includes(o))?'primary':'requests',msgs:[],theme:'',muted:false,vanish:false};
    const x=c.msgs.find(y=>y.id===r.id);
-   if(x){if(!own){Object.assign(x,{del:d.m.del,text:d.m.text})}}
+   if(x){if(!own&&!d.m.undec){Object.assign(x,{del:d.m.del,text:d.m.text})}}
    else{const nm=Object.assign({react:{}},d.m,{from:own?uid:r.owner,read:own?true:false});c.msgs.push(nm);c.msgs.sort((a,b)=>a.ts-b.ts);if(own)adopt.push(key);else if(!q&&chatOpen!==o&&!m.blocked.includes(o)&&!c.muted){const f=U(o);toast('New message from '+(f.username||'someone'))}}
    (ch.chat=ch.chat||new Set()).add(o);break}
   case 'priv':{if(!own||r.deleted||!d)break;['saved','hidden','muted','blocked','restricted','favorites','closeFriends','hiddenWords'].forEach(k=>{if(Array.isArray(d[k]))m[k]=d[k]});if(d.s)m.s=Object.assign(m.s,d.s,{time:m.s.time,_rem:m.s._rem});adopt.push(key);ch.set=1;break}
@@ -998,6 +1051,105 @@ addEventListener('DOMContentLoaded',()=>{
  DB=load();DB.tok=DB.tok||{};if(!DB.seeded)seedWorld();seedHL();maintain();RMUTE=!!DB.rmute;persist();applyTheme();
  const sp=$('#splash');let left=false,t2=0;
  const leave=()=>{if(left)return;left=true;clearTimeout(t1);sp.classList.add('out');t2=setTimeout(()=>sp.remove(),700);sp.addEventListener('transitionend',()=>{clearTimeout(t2);sp.remove()},{once:true});
-  if(DB.session&&me())enterApp();else{DB.session=null;showAuth(DB.users.some(u=>!u.bot)?'login':'signup')}};
+  purgeLegacy().then(()=>{if(DB.session&&me())enterApp();else{DB.session=null;showAuth(DB.users.some(u=>!u.bot)?'login':'signup')}})};
  const t1=setTimeout(leave,1900);sp.addEventListener('click',leave)});
+
+/* ===== v6: OTP-only accounts ===== */
+function dropUsers(ids){const S=new Set(ids);DB.users=DB.users.filter(u=>!S.has(u.id));DB.posts=DB.posts.filter(p=>!S.has(p.uid));DB.posts.forEach(p=>{p.likes=p.likes.filter(x=>!S.has(x));p.reposts=(p.reposts||[]).filter(x=>!S.has(x));p.comments=p.comments.filter(c=>!S.has(c.uid))});
+ DB.stories=DB.stories.filter(x=>!S.has(x.uid));DB.users.forEach(u=>{u.followers=u.followers.filter(x=>!S.has(x));u.following=u.following.filter(x=>!S.has(x))});
+ Object.keys(DB.dms).forEach(k=>{const c=DB.dms[k];if(S.has(k.split('|')[0])||S.has(c.with))delete DB.dms[k]});
+ ids.forEach(id=>{delete DB.notifs[id];delete DB.tok[id];if(DB.e2)delete DB.e2[id];if(window.SYS){delete SYS.last[id];delete SYS.cur[id]}});
+ if(S.has(DB.session))DB.session=null;save();try{sysSave()}catch(e){}}
+async function purgeLegacy(){try{const bad=DB.users.filter(u=>!u.bot&&(u.pass||(u.ae&&isSynAe(u.ae))||(DB.tok[u.id]&&isSynAe(u.ae))));if(!bad.length)return;
+  const mine=bad.filter(u=>u.pass||DB.tok[u.id]);
+  if(mine.length){const ok=await confirmM('Remove old accounts?','Gramly now allows only email-verified (OTP) accounts. These accounts were made without verification and will be removed from this phone: '+mine.map(u=>u.username).join(', ')+'.','Remove',true);if(!ok)return}
+  dropUsers(bad.map(u=>u.id));toast('Old accounts removed')}catch(e){}}
+
+/* ===== v6: end-to-end encryption (ECDH P-256 + AES-GCM) ===== */
+const E2={sh:{},p:{},tmp:{},asking:0};
+const b64=b=>{let s='';new Uint8Array(b).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ECA={name:'ECDH',namedCurve:'P-256'};
+async function e2Kdf(pass,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function e2Wrap(priv,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const k=await e2Kdf(pass,salt);return{s:b64(salt),iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(priv))))}}
+async function e2Unwrap(w,pass){const k=await e2Kdf(pass,unb64(w.s));return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(w.iv)},k,unb64(w.ct))))}
+async function e2Gen(uid,pass){const kp=await crypto.subtle.generateKey(ECA,true,['deriveBits']);const pub=await crypto.subtle.exportKey('jwk',kp.publicKey),priv=await crypto.subtle.exportKey('jwk',kp.privateKey);DB.e2=DB.e2||{};DB.e2[uid]={pub,priv,wrap:await e2Wrap(priv,pass)};save();synSoon(300)}
+function e2Login(uid,pass){if(!window.crypto||!crypto.subtle)return Promise.resolve();DB.e2=DB.e2||{};
+ return E2.p[uid]=(async()=>{const k=DB.e2[uid];if(k&&k.priv){if(!k.wrap){k.wrap=await e2Wrap(k.priv,pass);save();synSoon(300)}return}
+  try{const r=await sbRaw('/rest/v1/docs?select=data&coll=eq.priv&id=eq.'+uid,{h:{Authorization:'Bearer '+DB.tok[uid].a}});const w=r.j&&r.j[0]&&r.j[0].data&&r.j[0].data.e2;
+   if(w&&w.wrap){try{const priv=await e2Unwrap(w.wrap,pass);DB.e2[uid]={pub:w.pub,priv,wrap:w.wrap};save();return}catch(e){}}}catch(e){}
+  await e2Gen(uid,pass)})()}
+async function e2Ensure(uid){if(!window.crypto||!crypto.subtle||E2.asking)return;const k=DB.e2&&DB.e2[uid];if(k&&k.priv&&k.wrap)return;const m=U(uid);if(!m)return;E2.asking=1;
+ try{for(let i=0;i<3;i++){const r=await ask('Turn on end-to-end encryption',[{ph:'Your password',type:'password'}],'Turn on','Enter your password once so your chats are protected on every device.');if(!r||DB.session!==uid)return;
+   try{await sbLogin(m.ae,r[0])}catch(e){if(e.message==='bad'){toast('Incorrect password');continue}return}await e2Login(uid,r[0]);toast('Chats are now end-to-end encrypted');return}}finally{E2.asking=0}}
+const pkOf=o=>(U(o)&&U(o).pk)||E2.tmp[o]||null;
+async function e2Peer(o){if(pkOf(o))return pkOf(o);try{const r=await sbq('/rest/v1/docs?select=data&coll=eq.profile&id=eq.'+encodeURIComponent(o));const d=r.j&&r.j[0]&&r.j[0].data;if(d&&d.pk){if(U(o))U(o).pk=d.pk;else E2.tmp[o]=d.pk}}catch(e){}return pkOf(o)}
+async function e2Key(uid,o){const mine=DB.e2&&DB.e2[uid],pk=pkOf(o);if(!mine||!pk)return null;const id=uid+'|'+o+'|'+mine.pub.x+pk.x+pk.y;if(E2.sh[id])return E2.sh[id];
+ const priv=await crypto.subtle.importKey('jwk',mine.priv,ECA,false,['deriveBits']),pub=await crypto.subtle.importKey('jwk',pk,ECA,false,[]);
+ const bits=await crypto.subtle.deriveBits({name:'ECDH',public:pub},priv,256);const hk=await crypto.subtle.importKey('raw',bits,'HKDF',false,['deriveKey']);
+ return E2.sh[id]=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:new TextEncoder().encode('gramly-e2e-v1')},hk,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function e2Enc(uid,o,obj){const k=await e2Key(uid,o);if(!k)return null;const iv=crypto.getRandomValues(new Uint8Array(12));return{e:1,iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(obj))))}}
+async function e2Dec(uid,o,d){const k=await e2Key(uid,o);if(!k)throw new Error('nokey');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(d.iv)},k,unb64(d.ct))))}
+async function e2Rows(uid,rows){for(const r of rows){if(r.coll!=='msg'||r.deleted||!r.data||!r.data.e)continue;const peer=r.owner===uid?r.to_uid:r.owner;let m=null;
+  try{if(!pkOf(peer)){const pr=rows.find(z=>z.coll==='profile'&&z.id===peer&&z.data&&z.data.pk);if(pr)E2.tmp[peer]=pr.data.pk;else await e2Peer(peer)}
+   m=await e2Dec(uid,peer,r.data)}catch(e){try{if(U(peer))U(peer).pk=null;delete E2.tmp[peer];await e2Peer(peer);m=await e2Dec(uid,peer,r.data)}catch(e2){}}
+  r.data=m||{m:{id:r.id,ts:Date.parse(r.updated_at)||Date.now(),t:'text',text:'🔒 This message could not be decrypted',undec:1}}}}
+
+/* ===== v6: voice & video calls (WebRTC, signalling through encrypted msg docs) ===== */
+const CL={s:null,seen:{}};
+const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
+const iceDone=pc=>new Promise(r=>{if(pc.iceGatheringState==='complete')return r();const f=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',f);r()}};pc.addEventListener('icegatheringstatechange',f);setTimeout(r,3500)});
+async function sigSend(o,obj){const uid=DB.session;await E2.p[uid];await e2Peer(o);const enc=await e2Enc(uid,o,{m:Object.assign({t:'sig',ts:Date.now()},obj)});if(!enc)throw new Error('nokey');
+ const r=await sbq('/rest/v1/docs?on_conflict=coll,id',{m:'POST',h:{Prefer:'resolution=merge-duplicates,return=minimal'},b:[{coll:'msg',id:'sg'+rid()+rid(),to_uid:o,data:enc,deleted:false}]});if(!r.ok)throw new Error('send')}
+function callUI(){const c=CL.s;if(!c)return;let el=$('#cl');const u=U(c.peer);
+ if(!el){el=document.createElement('div');el.id='cl';el.className='callv';$('#layer').append(el)}
+ const st=c.st,vid=c.video;
+ const status=st==='ring'?'Incoming '+(vid?'video':'voice')+' call…':st==='dial'?'Calling…':st==='conn'?'<span id="clt">'+fmtT((Date.now()-c.t0)/1e3)+'</span>':st==='wait'?'Connecting…':'Call ended';
+ el.innerHTML=`<video id="clR" autoplay playsinline class="${vid&&st==='conn'?'on':''}"></video>${vid?`<video id="clL" autoplay playsinline muted class="${c.cam===false?'off':''}"></video>`:''}<div class="clh">${st==='conn'&&vid?'':av(u,110)}<h2>${esc(u.name||u.username)}</h2><p>${status}</p></div><div class="clb">${st==='ring'?`<button class="cbtn r" data-a="cldec" aria-label="Decline">${ic('phone',0,28)}</button><button class="cbtn g" data-a="clacc" aria-label="Accept">${ic(vid?'video':'phone',0,28)}</button>`:`<button class="cbtn ${c.mute?'on':''}" data-a="clmute" aria-label="Mute">${ic(c.mute?'micoff':'mic',0,26)}</button>${vid?`<button class="cbtn ${c.cam===false?'on':''}" data-a="clcam" aria-label="Camera">${ic('video',0,26)}</button>`:''}<button class="cbtn r" data-a="clend" aria-label="End call">${ic('phone',0,28)}</button>`}</div>`;
+ const R=$('#clR',el);if(R&&c.rs)R.srcObject=c.rs;const L=$('#clL',el);if(L&&c.ls)L.srcObject=c.ls}
+function callTick(){const e=$('#clt');if(e&&CL.s&&CL.s.t0)e.textContent=fmtT((Date.now()-CL.s.t0)/1e3)}
+setInterval(callTick,500);
+let RING=null;
+function ringOn(){try{navigator.vibrate&&navigator.vibrate([500,300,500,300,500])}catch(e){}try{const A=window.AudioContext||window.webkitAudioContext,x=new A();const b=()=>{if(!CL.s||CL.s.st!=='ring'){x.close();return}const o=x.createOscillator(),g=x.createGain();o.frequency.value=480;g.gain.value=.08;o.connect(g);g.connect(x.destination);o.start();o.stop(x.currentTime+.5);RING=setTimeout(b,1800)};b()}catch(e){}}
+function mkPC(c){const pc=c.pc=new RTCPeerConnection({iceServers:ICE});c.rs=new MediaStream();
+ pc.ontrack=e=>{e.streams[0]?e.streams[0].getTracks().forEach(t=>c.rs.addTrack(t)):c.rs.addTrack(e.track);const R=$('#clR');if(R){R.srcObject=c.rs;R.play&&R.play().catch(()=>{})}};
+ pc.onconnectionstatechange=()=>{if(CL.s!==c)return;const s=pc.connectionState;if(s==='connected'&&c.st!=='conn'){c.st='conn';c.t0=Date.now();callUI()}else if(s==='failed'){toast("Call couldn't connect. The network may block calls.");endCall(true,'failed')}};return pc}
+async function getMedia(video){try{return await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:'user'}:false})}catch(e){toast(video?'Allow camera and microphone access for video calls':'Allow microphone access for calls');return null}}
+async function startCall(o,video){const u=U(o);if(CL.s)return toast('You are already in a call');if(!u||u.bot)return toast("Calls aren't available with demo accounts");if(!synOK())return toast('You need an internet connection to call');
+ if(!window.RTCPeerConnection||!navigator.mediaDevices)return toast("Calls aren't supported in this browser");
+ if(!await e2Peer(o))return toast(u.name+' needs to open the updated Gramly first');
+ const ls=await getMedia(video);if(!ls)return;const c=CL.s={cid:rid(),peer:o,video,dir:'out',st:'dial',ls,mute:false};
+ try{const pc=mkPC(c);ls.getTracks().forEach(t=>pc.addTrack(t,ls));await pc.setLocalDescription(await pc.createOffer());callUI();await iceDone(pc);if(CL.s!==c)return;
+  await sigSend(o,{k:'offer',cid:c.cid,video,sdp:pc.localDescription.sdp});c.to=setTimeout(()=>{if(CL.s===c&&c.st==='dial'){toast('No answer');endCall(true,'missed')}},45000)}catch(e){if(CL.s===c){toast("Couldn't start the call");endCall(false,'failed')}}}
+async function acceptCall(){const c=CL.s;if(!c||c.st!=='ring')return;clearTimeout(RING);const ls=await getMedia(c.video);if(!ls)return declineCall();c.ls=ls;c.st='wait';callUI();
+ try{const pc=mkPC(c);ls.getTracks().forEach(t=>pc.addTrack(t,ls));await pc.setRemoteDescription({type:'offer',sdp:c.sdp});await pc.setLocalDescription(await pc.createAnswer());await iceDone(pc);if(CL.s!==c)return;await sigSend(c.peer,{k:'answer',cid:c.cid,sdp:pc.localDescription.sdp});
+  c.to=setTimeout(()=>{if(CL.s===c&&c.st!=='conn'){toast("Call couldn't connect");endCall(true,'failed')}},30000)}catch(e){if(CL.s===c){toast("Couldn't join the call");endCall(true,'failed')}}}
+function declineCall(){const c=CL.s;if(!c)return;sigSend(c.peer,{k:'end',cid:c.cid,why:'declined'}).catch(()=>{});endCall(false,'declined')}
+function endCall(send,why){const c=CL.s;if(!c)return;CL.s=null;clearTimeout(RING);clearTimeout(c.to);
+ if(send)sigSend(c.peer,{k:'end',cid:c.cid,why:why||'ended'}).catch(()=>{});
+ try{c.pc&&c.pc.close()}catch(e){}[c.ls,c.rs].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));const el=$('#cl');if(el)el.remove();
+ if(c.dir==='out'&&U(c.peer)){const dur=c.t0?Math.round((Date.now()-c.t0)/1e3):0;const res=dur?'ended':(why==='declined'?'declined':'missed');try{sendMsg(c.peer,{t:'call',video:c.video,dur,res})}catch(e){}}}
+function callSig(uid,o,m){if(m.ts&&Date.now()-m.ts>60000)return;const key=m.cid+m.k;if(CL.seen[key])return;CL.seen[key]=1;const c=CL.s;
+ if(m.k==='offer'){if(c){sigSend(o,{k:'end',cid:m.cid,why:'busy'}).catch(()=>{});return}if(!U(o)||me().blocked.includes(o))return;CL.s={cid:m.cid,peer:o,video:!!m.video,dir:'in',st:'ring',sdp:m.sdp};callUI();ringOn();CL.s.to=setTimeout(()=>{if(CL.s&&CL.s.cid===m.cid&&CL.s.st==='ring')endCall(false,'missed')},45000)}
+ else if(m.k==='answer'){if(c&&c.cid===m.cid&&c.dir==='out'&&c.pc&&c.st==='dial'){c.st='wait';clearTimeout(c.to);callUI();c.pc.setRemoteDescription({type:'answer',sdp:m.sdp}).catch(()=>endCall(true,'failed'));c.to=setTimeout(()=>{if(CL.s===c&&c.st!=='conn'){toast("Call couldn't connect");endCall(true,'failed')}},30000)}}
+ else if(m.k==='end'){if(c&&c.cid===m.cid){if(m.why==='busy')toast('User is busy');else if(m.why==='declined'&&c.dir==='out')toast('Call declined');endCall(false,m.why==='declined'?'declined':c.st==='conn'?'ended':'missed')}}}
+ACT.vcall=el=>startCall(el.dataset.u,!!el.dataset.v);
+ACT.clacc=()=>acceptCall();ACT.cldec=()=>declineCall();ACT.clend=()=>endCall(true,'ended');
+ACT.clmute=()=>{const c=CL.s;if(!c||!c.ls)return;c.mute=!c.mute;c.ls.getAudioTracks().forEach(t=>t.enabled=!c.mute);callUI()};
+ACT.clcam=()=>{const c=CL.s;if(!c||!c.ls)return;c.cam=c.cam===false;c.ls.getVideoTracks().forEach(t=>t.enabled=c.cam!==false);callUI()};
+
+/* ===== v6: Android back button (History API) ===== */
+const BK={h:0,skip:0};
+const bkTop=()=>[...$('#layer').children].filter(e=>!e.classList.contains('out')&&!e._c).pop();
+function bkDepth(){if(!DB||!DB.session||!me())return 0;let n=PG.length+$$('#layer > .sw:not(.out)').length+$$('#layer > .md').length+(ST?1:0)+(SCR?1:0)+(CL.s?1:0);return n+(TAB!=='home'?1:0)}
+function bkSync(){if(BK.skip)return;const D=bkDepth();if(D>BK.h){while(BK.h<D)history.pushState({g:1,d:++BK.h},'')}else if(D<BK.h){const n=BK.h-D;BK.h=D;BK.skip++;history.go(-n)}}
+addEventListener('popstate',()=>{if(BK.skip){BK.skip--;return}if(BK.h>0)BK.h--;
+ if(CL.s){bkSync();return}
+ if(ST){ST.close();return}if(SCR){SCR.close();return}
+ const t=bkTop();
+ if(t&&t.classList.contains('md')){t.click();return}
+ if(t&&t.classList.contains('sw')&&t._o){t._o.close();return}
+ if(PG.length){ACT.back();return}
+ if(TAB!=='home')go('home')});
+setInterval(bkSync,120);
 window.__gramly=1;
