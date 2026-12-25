@@ -437,7 +437,7 @@ document.addEventListener('click',e=>{
  const box=e.target.closest('.media');
  if(box&&!e.target.closest('.sens-o')){if(box.dataset.id!=='prev')tapGesture(box,()=>likeBurst(box));return}
  const reel=e.target.closest('.reel');
- if(reel){if(reel._hold)return;tapGesture(reel,()=>likeBurst(reel),()=>{const ps=reel.classList.toggle('paused');reel.classList.remove('hidei');clearTimeout(reel._hi);if(ps)reel._hi=setTimeout(()=>reel.classList.add('hidei'),2000);syncAudio()});return}
+ if(reel){if(reel._hold)return;tapGesture(reel,()=>likeBurst(reel),()=>{const ps=reel.classList.toggle('paused');reel.classList.remove('hidei');clearTimeout(reel._hi);if(ps)reel._hi=setTimeout(()=>reel.classList.add('hidei'),2000);if(reel.dataset.yt)ytCmd(reel,ps?'pauseVideo':'playVideo');syncAudio()});return}
  const b=e.target.closest('.bub[data-mid]');
  if(b){if(b._lp)return;tapGesture(b,()=>reactMsg(b.dataset.mid,'❤️'))}});
 document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('[data-enter]');if(el&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ACT[el.dataset.enter](el,e)}});
@@ -733,7 +733,7 @@ function wantedTrack(){
  if($('.sw:not(.out)')||$('.md'))return null;
  if(ST){const c=ST.cur(),s=(c.it.stk||[]).find(x=>x.k==='music');return s?'m:'+s.name:null}
  if(TAB!=='reels'||PG.length)return null;
- const r=$('#v-reels .reel.act:not(.paused)');return r?'r:'+r.dataset.id+':'+((Pst(r.dataset.id)||{}).audio||''):null}
+ const r=$('#v-reels .reel.act:not(.paused)');return r?(r.dataset.yt?null:'r:'+r.dataset.id+':'+((Pst(r.dataset.id)||{}).audio||'')):null}
 function syncAudio(){if(!DB||!me()){AUD.stop();return}
  const v=$('#v-reels');if(v)v.classList.toggle('hold',!(TAB==='reels'&&!PG.length&&!document.hidden&&!ST&&!$('.sw:not(.out)')&&!$('.md')));
  const k=wantedTrack();if(k)AUD.play(k);else AUD.stop()}
@@ -750,7 +750,7 @@ function renderReels(){const m=me();const oldTop=($('#rs')||{}).scrollTop||0;con
  $('#v-reels').innerHTML=`<div class="rt"><button data-a="tab" data-t="create" aria-label="Create">${ic('plus',0,28)}</button><div class="rtabs"><span class="${RTAB==='reels'?'on':''}" data-a="rtab" data-k="reels">Reels</span><span class="${RTAB==='friends'?'on':''}" data-a="rtab" data-k="friends">Friends</span></div><button data-a="rmute" id="rmute" aria-label="Mute">${ic(RMUTE?'mute':'vol',0,24)}</button></div><div class="rs" id="rs">${(rs.length||ytOn())?ytMix(rs):`<div class="empty" style="margin:auto"><h3>${RTAB==='friends'?'No reels from friends yet':'No reels yet'}</h3>${RTAB==='friends'?'Reels from people you follow appear here.':'Create one from the + button.'}</div>`}</div>`;
  ytLoad();if(RO)RO.disconnect();RO=new IntersectionObserver(es=>{es.forEach(e=>{e.target.classList.toggle('act',e.isIntersecting&&e.intersectionRatio>.6);if(e.target.dataset.yt)ytSync(e.target);if(!e.isIntersecting)e.target.classList.remove('paused')});syncAudio()},{root:$('#rs'),threshold:[0,.6,1]});$$('.reel').forEach(r=>RO.observe(r));const rsc=$('#rs');if(rsc&&oldTop)rsc.scrollTop=oldTop;syncAudio()}
 ACT.rtab=el=>{RTAB=el.dataset.k;renderReels()};
-ACT.rmute=()=>{if(!AUD.supported){toast("Sound isn't supported in this browser");return}RMUTE=!RMUTE;DB.rmute=RMUTE;save();AUD.unlock();$$('#rmute').forEach(b=>b.innerHTML=ic(RMUTE?'mute':'vol',0,24));syncAudio();toast(RMUTE?'Sound off':'Sound on')};
+ACT.rmute=()=>{if(!AUD.supported){toast("Sound isn't supported in this browser");return}RMUTE=!RMUTE;DB.rmute=RMUTE;save();AUD.unlock();if(typeof ytMuteAll==='function')ytMuteAll();$$('#rmute').forEach(b=>b.innerHTML=ic(RMUTE?'mute':'vol',0,24));syncAudio();toast(RMUTE?'Sound off':'Sound on')};
 ACT.svmus=()=>ACT.rmute();
 ACT.rfollow=el=>{const id=el.dataset.u,m=me();const on=!m.following.includes(id);doFollow(id,on);$$(`.fb[data-u="${id}"]`).forEach(b=>on?b.remove():b.textContent='Follow');if(RENDERED.home)renderHome(false,true)};
 
@@ -1297,13 +1297,17 @@ async function ytLoad(force){if(!YT_FEATURE)return;const y=ytc();if(!y.on||!y.ke
   y.items=(j.items||[]).filter(i=>i.id&&i.id.videoId).map(i=>({id:i.id.videoId,t:i.snippet.title,c:i.snippet.channelTitle}));y.ts=Date.now();save();if(TAB==='reels'&&!PG.length)renderReels()}
  catch(e){toast("Couldn't load YouTube Shorts")}finally{YTBUSY=false}}
 function ytReelHTML(v){const y=ytc(),lk=y.likes.includes(v.id),sv=y.saves.includes(v.id),rp=y.reps.includes(v.id);
- return `<section class="reel yt" data-yt="${v.id}"><div class="rside"><button class="lk ${lk?'liked':''}" data-a="ytlike" data-id="${v.id}" aria-label="Like">${ic('heart',lk,30)}<span>Like</span></button><button class="rpb ${rp?'on':''}" data-a="ytrep" data-id="${v.id}" aria-label="Repost">${ic('repost',0,30)}<span>Repost</span></button><button data-a="ytshare" data-id="${v.id}" aria-label="Share">${ic('sendp',0,28)}<span>Share</span></button><button class="svb" data-a="ytsave" data-id="${v.id}" aria-label="Save">${ic('bookmark',sv,28)}<span>Save</span></button></div><div class="rbot"><div class="u"><span style="font-weight:600">${esc(v.c||'YouTube')}</span><span class="ytb">YouTube Shorts</span></div><div class="cp">${esc(v.t||'')}</div></div></section>`}
-function ytMix(rs){const y=ytc(),out=[];const yi=ytOn()?y.items:[];let j=0;const per=rs.length?2:0;
+ return `<section class="reel yt" data-yt="${v.id}" style="background-image:url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)"><div class="rside"><button class="lk ${lk?'liked':''}" data-a="ytlike" data-id="${v.id}" aria-label="Like">${ic('heart',lk,30)}<span>Like</span></button><button class="rpb ${rp?'on':''}" data-a="ytrep" data-id="${v.id}" aria-label="Repost">${ic('repost',0,30)}<span>Repost</span></button><button data-a="ytshare" data-id="${v.id}" aria-label="Share">${ic('sendp',0,28)}<span>Share</span></button><button class="svb" data-a="ytsave" data-id="${v.id}" aria-label="Save">${ic('bookmark',sv,28)}<span>Save</span></button></div><div class="rbot"><div class="u"><span style="font-weight:600">${esc(v.c||'YouTube')}</span><span class="ytb">YouTube Shorts</span></div><div class="cp">${esc(v.t||'')}</div></div></section>`}
+function ytMix(rs){const y=ytc(),out=[];if(ytOn()){let b=0;rs=rs.filter(p=>!(U(p.uid)||{}).bot||++b<=3)}const yi=ytOn()?y.items:[];let j=0;const per=rs.length?2:0;
  if(!rs.length)return yi.map(ytReelHTML).join('');
  rs.forEach((p,i)=>{out.push(reelHTML(p));if(yi.length&&(i+1)%per===0&&j<yi.length)out.push(ytReelHTML(yi[j++]))});while(j<yi.length&&j<4)out.push(ytReelHTML(yi[j++]));return out.join('')}
-function ytSync(sec){const on=sec.classList.contains('act');const f=sec.querySelector('iframe');
- if(on&&!f){const id=sec.dataset.yt,i=document.createElement('iframe');i.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&loop=1&playlist='+id+'&rel=0&modestbranding=1';i.allow='autoplay; encrypted-media; picture-in-picture';i.setAttribute('allowfullscreen','');i.title='YouTube Shorts';sec.prepend(i)}
- else if(!on&&f)f.remove()}
+function ytCmd(sec,fn){const f=sec.querySelector('iframe');if(f&&f.contentWindow)try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:''}),'*')}catch(e){}}
+function ytMuteAll(){$$('.reel.yt').forEach(r=>ytCmd(r,RMUTE?'mute':'unMute'))}
+function ytSync(sec){const on=sec.classList.contains('act');clearTimeout(sec._yt);
+ if(!on){const f=sec.querySelector('iframe');if(f)f.remove();sec.classList.remove('paused');return}
+ sec._yt=setTimeout(()=>{if(!sec.classList.contains('act')||sec.querySelector('iframe'))return;const id=sec.dataset.yt,i=document.createElement('iframe');
+  i.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&loop=1&playlist='+id+'&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1';
+  i.allow='autoplay; encrypted-media';i.title='YouTube Shorts';i.addEventListener('load',()=>{setTimeout(()=>{if(!RMUTE)ytCmd(sec,'unMute');ytCmd(sec,'playVideo')},700)});sec.prepend(i)},350)}
 const ytTog=(k,id)=>{const a=ytc()[k],i=a.indexOf(id);i>-1?a.splice(i,1):a.push(id);save();return i===-1};
 ACT.ytlike=el=>{const on=ytTog('likes',el.dataset.id);el.classList.toggle('liked',on);el.innerHTML=ic('heart',on,30)+'<span>Like</span>'};
 ACT.ytrep=el=>{const on=ytTog('reps',el.dataset.id);el.classList.toggle('on',on);toast(on?'Reposted (only you see this)':'Repost removed')};
