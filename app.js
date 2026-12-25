@@ -276,13 +276,11 @@ function skeletonHTML(){const c=Array(6).fill('<div class="tr"><div class="sk" s
 const noteTxt=n=>n&&n.ts&&Date.now()-n.ts<864e5?n.text:'';
 function storyOrder(){const m=me();const ids=m.following.filter(id=>U(id)&&!m.blocked.includes(id)&&!m.muted.includes(id)&&activeStories(id).length);ids.sort((a,b)=>(storyState(a)==='r2'?1:0)-(storyState(b)==='r2'?1:0));return activeStories(m.id).length?[m.id,...ids]:ids}
 function trayHTML(){const m=me();const ord=storyOrder().filter(i=>i!==m.id);const mn=noteTxt(m.note);
- let h=`<div class="tray"><div class="tr" data-a="ownstory"><div class="note ${mn?'':'nph'}" data-a="note">${esc(mn||'Note...')}</div>${av(m,62,storyState(m.id),`<span class="plus" data-a="newstory">${ic('plus2',0,12,3.5)}</span>`)}<small>Your story</small></div>`;
- ord.forEach(id=>{const u=U(id),n=noteTxt(u.note),st=storyState(id);h+=`<div class="tr" data-a="story" data-u="${id}">${n?`<div class="note">${esc(n)}</div>`:''}${av(u,62,st,u.online?'<i class="on"></i>':'')}<small class="${st==='r2'?'mu':''}">${esc(u.username)}</small></div>`});
- // people with notes but no stories
- m.following.filter(id=>!ord.includes(id)&&U(id)&&noteTxt(U(id).note)&&!m.blocked.includes(id)).forEach(id=>{const u=U(id);h+=`<div class="tr" data-a="prof" data-u="${id}"><div class="note">${esc(noteTxt(u.note))}</div>${av(u,62,'',u.online?'<i class="on"></i>':'')}<small class="mu">${esc(u.username)}</small></div>`});
+ let h=`<div class="tray"><div class="tr" data-a="ownstory">${av(m,62,storyState(m.id),`<span class="plus" data-a="newstory">${ic('plus2',0,12,3.5)}</span>`)}<small>Your story</small></div>`;
+ ord.forEach(id=>{const u=U(id),n=noteTxt(u.note),st=storyState(id);h+=`<div class="tr" data-a="story" data-u="${id}">${av(u,62,st,u.online?'<i class="on"></i>':'')}<small class="${st==='r2'?'mu':''}">${esc(u.username)}</small></div>`});
  return h+'</div>'}
 function feedHTML(){const ps=feedPosts();if(!ps.length)return `<div class="empty"><h3>${FEED==='favorites'?'No favorites yet':'Welcome to Gramly'}</h3>${FEED==='favorites'?'Add accounts to Favorites in Settings to see them here.':'Follow people to see their photos and videos here.'}<br><button class="btn" style="margin:16px auto 0;width:fit-content" data-a="tab" data-t="search">Find people to follow</button></div>`;
- return ps.map(postHTML).join('')+'<div class="empty" style="padding:30px"><div style="margin:auto;width:60px;height:60px;border-radius:50%;border:2px solid var(--fg);display:flex;align-items:center;justify-content:center;margin-bottom:10px">'+ic('check',0,30,2)+'</div><h3 style="font-size:16px">You\'re all caught up</h3>You\'ve seen all new posts.</div>'}
+ return mixFeed(ps)+'<div class="empty" style="padding:30px"><div style="margin:auto;width:60px;height:60px;border-radius:50%;border:2px solid var(--fg);display:flex;align-items:center;justify-content:center;margin-bottom:10px">'+ic('check',0,30,2)+'</div><h3 style="font-size:16px">You\'re all caught up</h3>You\'ve seen all new posts.</div>'}
 function renderHome(sk,keep){const v=$('#v-home');const old=keep?($('#hs')||{}).scrollTop:0;
  v.innerHTML=`<div class="hbar hb3"><button data-a="tab" data-t="create" aria-label="Create">${ic('plus',0,28)}</button><span class="logo" data-a="feedmode">Gramly ${ic('down',0,14,2.6)}</span><button id="hh" data-a="notifs" aria-label="Notifications">${ic('heart',0,26)}<i class="dot ${unreadNotifs()?'':'hide'}" id="hdot"></i></button></div><div class="scr" id="hs">${sk?skeletonHTML():trayHTML()+feedHTML()}</div>`;
  if(sk){const hs=$('#hs');setTimeout(()=>{if(hs.isConnected){hs.innerHTML=trayHTML()+feedHTML();hs.classList.add('fadein')}},1100)}
@@ -329,7 +327,7 @@ function toggleLike(id,force){const p=Pst(id),m=me();if(!p)return;const i=p.like
  if(i>-1){p.likes.splice(i,1);dropNotif(p.uid,n=>n.type==='like'&&n.from===m.id&&n.pid===id)}
  else{p.likes.push(m.id);const o=U(p.uid);if(o&&!o.bot&&o.id!==m.id)addNotif(o.id,{type:'like',from:m.id,pid:id})}
  save();updPost(id);$$(`[data-pid="${id}"] .lk`).forEach(b=>{b.classList.add('bounce');setTimeout(()=>b.classList.remove('bounce'),460)})}
-function likeBurst(box){const b=document.createElement('div');b.className='burst';b.innerHTML=ic('heart',1,100,0);box.append(b);setTimeout(()=>b.remove(),900);const id=box.dataset.id||(box.closest('[data-pid]')||{dataset:{}}).dataset.pid;if(id&&id!=='prev')toggleLike(id,'on')}
+function likeBurst(box){const b=document.createElement('div');b.className='burst';b.innerHTML=ic('heart',1,100,0);box.append(b);setTimeout(()=>b.remove(),900);const id=box.dataset.id||(box.closest('[data-pid]')||{dataset:{}}).dataset.pid;if(id&&id!=='prev')toggleLike(id,'on');else if(box.dataset&&box.dataset.yt){const b=box.querySelector('[data-a=ytlike]');if(b&&!b.classList.contains('liked'))ACT.ytlike(b)}}
 ACT.like=el=>toggleLike(el.dataset.id);
 ACT.repost=el=>{const id=el.dataset.id,p=Pst(id),m=me();if(!p)return;if(p.uid===m.id)return toast("You can't repost your own post");p.reposts=p.reposts||[];const i=p.reposts.indexOf(m.id);
  if(i>-1){p.reposts.splice(i,1);dropNotif(p.uid,n=>n.type==='repost'&&n.from===m.id&&n.pid===id);toast('Repost removed')}
@@ -374,7 +372,7 @@ function openShare(kind,id){SHS.clear();const m=me();
  sheet(()=>{const us=m.following.map(U).filter(Boolean);return `<div class="sh-t">${T('share')}</div><div class="srch">${ic('search',0,18)}<input data-input="filt" placeholder="Search" aria-label="Search people"></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px 8px;padding:10px 12px" id="shg">${us.map(u=>`<button class="sg" data-n="${esc((u.username+' '+u.name).toLowerCase())}" data-a="shsel" data-u="${u.id}" style="display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;position:relative">${av(u,64)}<i class="shck">✓</i><span>${esc(u.name.split(' ')[0]||u.username)}</span></button>`).join('')||'<div class="empty" style="grid-column:1/-1">Follow people to send them things.</div>'}</div><div style="padding:0 16px 12px"><button class="btn" id="shgo" data-a="shgo" data-k="${kind}" data-id="${id}" disabled style="width:100%">Send</button></div><div style="border-top:1px solid var(--bd);display:flex;justify-content:space-around;padding:12px 6px;font-size:12px">${kind==='post'?`<button data-a="shstory" data-id="${id}" style="display:flex;flex-direction:column;align-items:center;gap:6px">${ic('plus',0,26)}Add to story</button>`:''}<button data-a="shcopy" data-k="${kind}" data-id="${id}" style="display:flex;flex-direction:column;align-items:center;gap:6px">${ic('link',0,26)}Copy link</button><button data-a="shnative" data-k="${kind}" data-id="${id}" style="display:flex;flex-direction:column;align-items:center;gap:6px">${ic('sendp',0,26)}Share to…</button></div>`},'tall')}
 const linkOf=(k,id)=>k==='post'?'https://gramly.app/p/'+id:'https://gramly.app/'+((U(id)||{}).username||'');
 ACT.shsel=el=>{const u=el.dataset.u;if(SHS.has(u))SHS.delete(u);else SHS.add(u);el.classList.toggle('sel',SHS.has(u));const b=$('#shgo');if(b){b.disabled=!SHS.size;b.textContent=SHS.size?'Send ('+SHS.size+')':'Send'}};
-ACT.shgo=el=>{const {k,id}=el.dataset;if(!SHS.size)return;const n=SHS.size;[...SHS].forEach(u=>{if(k==='post')sendMsg(u,{t:'post',postId:id});else sendMsg(u,{t:'text',text:'Check out @'+U(id).username+' on Gramly: '+linkOf('prof',id)})});SHS.clear();closeSheets();toast('Sent to '+n+(n>1?' people':' person'))};
+ACT.shgo=el=>{const {k,id}=el.dataset;if(!SHS.size)return;const n=SHS.size;[...SHS].forEach(u=>{if(k==='post')sendMsg(u,{t:'post',postId:id});else if(k==='yt')sendMsg(u,{t:'text',text:'https://www.youtube.com/shorts/'+id});else sendMsg(u,{t:'text',text:'Check out @'+U(id).username+' on Gramly: '+linkOf('prof',id)})});SHS.clear();closeSheets();toast('Sent to '+n+(n>1?' people':' person'))};
 ACT.shcopy=el=>copyText(linkOf(el.dataset.k,el.dataset.id));
 ACT.shnative=el=>{const url=linkOf(el.dataset.k,el.dataset.id);if(navigator.share)navigator.share({title:'Gramly',url}).catch(()=>{});else copyText(url)};
 ACT.shstory=el=>{closeSheets();const p=Pst(el.dataset.id);openStoryCreator({art:p.media[0].art,src:p.media[0].src})};
@@ -689,6 +687,7 @@ function searchBody(){const m=me(),q=SEARCHQ.trim().toLowerCase();
  const ps=visibleAll().filter(p=>tag?(p.caption||'').toLowerCase().includes('#'+term):(p.caption||'').toLowerCase().includes(term)||(p.loc||'').toLowerCase().includes(term));
  let h='';if(us.length)h+=`<div class="sec-t">Accounts</div>`+us.map(u=>`<div class="row" style="cursor:pointer" data-a="prof" data-u="${u.id}">${av(u,48,storyState(u.id))}<div class="gr"><b style="display:flex;gap:4px;align-items:center">${esc(u.username)}${u.verified?VER:''}</b><small>${esc(u.name)}${u.id!==m.id?' · '+fmt((u.fBase||0)+u.followers.length)+' followers':''}</small></div></div>`).join('');
  if(ps.length)h+=`<div class="sec-t">${tag?'#'+esc(term):'Posts'}</div>`+gridHTML(ps,{sq:1});
+ const yh=ytHits(term);if(yh.length)h+=`<div class="sec-t">YouTube Shorts</div>`+ytGrid(yh);
  return h||`<div class="empty"><h3>No results</h3>No results for "${esc(SEARCHQ)}".</div>`}
 function renderSearch(){const v=$('#v-search'),q=SEARCHQ;
  v.innerHTML=`<div class="hbar" style="padding:0 12px 0 0;gap:6px"><div class="srch" style="flex:1;margin:0 0 0 12px">${ic('search',0,18)}<input id="sq" data-input="sq" data-enter="sqgo" placeholder="${T('explore')}" value="${esc(q)}" autocomplete="off" aria-label="Search"><button id="sqx" class="${q?'':'hide'}" data-a="sqclear" aria-label="Clear">${ic('x',0,16)}</button></div><button id="sqc" class="${SF||q?'':'hide'}" data-a="sqcancel" style="font-weight:600">Cancel</button></div><div class="scr" id="sr">${searchBody()}</div>`}
@@ -697,7 +696,7 @@ ACT_IN.sq=el=>{SEARCHQ=el.value;updSearch()};
 document.addEventListener('focusin',e=>{if(e.target.id==='sq'){SF=true;updSearch()}});
 ACT.sqclear=()=>{SEARCHQ='';$('#sq').value='';$('#sq').focus();updSearch()};
 ACT.sqcancel=()=>{SEARCHQ='';SF=false;$('#sq').value='';$('#sq').blur();updSearch()};
-ACT.sqgo=el=>{const q=el.value.trim();if(!q)return;const H=me().s.history;const i=H.indexOf(q);if(i>-1)H.splice(i,1);H.unshift(q);if(H.length>10)H.pop();save();el.blur();SF=false;updSearch()};
+ACT.sqgo=el=>{const q=el.value.trim();if(!q)return;const H=me().s.history;const i=H.indexOf(q);if(i>-1)H.splice(i,1);H.unshift(q);if(H.length>10)H.pop();save();el.blur();SF=false;updSearch();ytSearch(q)};
 ACT.hclear=()=>{me().s.history=[];save();updSearch()};
 ACT.hdel=el=>{me().s.history.splice(+el.dataset.i,1);save();updSearch()};
 ACT.hpick=el=>{SEARCHQ=el.dataset.q;$('#sq').value=SEARCHQ;SF=false;updSearch()};
@@ -870,7 +869,7 @@ root(){const m=me();return `<div class="srch">${ic('search',0,18)}<input data-in
  ${sSec('Who can see your content')}${sRow('lock','Privacy and safety','Private account, Close Friends, blocked','privacy')}
  ${sSec('More info and support')}${sRow('info','Help and info','Account status, privacy policy','help')}
  ${sSec('Login')}<button class="sr" data-a="addacct" data-m="signup">${ic('plus',0,24)}<div class="gr" style="color:var(--blue)">Add account</div></button><button class="sr" data-a="dologout">${ic('x',0,24)}<div class="gr" style="color:var(--red)">Log out ${esc(m.username)}</div></button>`},
-saved(){const ps=me().saved.map(Pst).filter(Boolean);return ps.length?gridHTML(ps,{sq:1}):`<div class="empty"><h3>Save</h3>Save photos and videos that you want to see again.</div>`},
+saved(){const ps=me().saved.map(Pst).filter(Boolean),ys=ytSaved();return (ps.length||ys.length)?(ps.length?gridHTML(ps,{sq:1}):'')+ytGrid(ys):`<div class="empty"><h3>Save</h3>Save photos and videos that you want to see again.</div>`},
 acct(){const m=me();return `<div style="text-align:center;padding:20px">${av(m,72)}<h3 style="margin-top:8px">${esc(m.name)}</h3><small class="mutd">@${esc(m.username)}</small></div>${sRow('user','Profiles','Your accounts on this device','acct_profiles')}${sRow('list','Personal details','Email, phone, birthday','acct_personal')}${sRow('shield','Password and security','Password, two-factor, saved login','acct_pass')}<button class="sr" data-a="dlinfo">${ic('dl',0,24)}<div class="gr">Download your information<small>Export your data as a JSON file</small></div>${ic('chev',0,16)}</button>`},
 acct_profiles(){const m=me();return devAccts().map(u=>uRow(u,`<span class="rad ${u.id===m.id?'on':''}"></span>`)).join('')+`<button class="sr" data-a="addacct" data-m="signup">${ic('plus',0,24)}<div class="gr" style="color:var(--blue)">Create new profile</div></button>`},
 acct_personal(){const m=me();const r=(k,l,v)=>`<button class="sr" data-a="pedit" data-k="${k}"><div class="gr"><small style="margin:0 0 2px">${l}</small>${esc(v)||'<span class="mutd">Add</span>'}</div>${ic('chev',0,16)}</button>`;return r('email','Email address',m.email)+r('phone','Phone number',m.s.phone)+r('dob','Birthday',m.s.dob)+r('country','Country or region',m.country)+`<div class="sec-s" style="padding-top:10px">Your birthday and contact info are never shown on your public profile.</div>`},
@@ -977,7 +976,7 @@ let SYN={t:0,soon:0,busy:false,again:false,fail:0,quiet:false};
 function synOK(){const m=me();return !!(m&&DB.tok&&DB.tok[m.id]&&navigator.onLine!==false)}
 function synSoon(ms){if(!DB||!DB.session||!synOK())return;clearTimeout(SYN.soon);SYN.soon=setTimeout(synRun,ms||1200)}
 function synStop(){clearTimeout(SYN.t);clearTimeout(SYN.soon);SYN.t=0}
-function synLoop(){clearTimeout(SYN.t);SYN.t=setTimeout(async()=>{if(!document.hidden)await synRun();if(SYN.t)synLoop()},CL.s?1000:chatOpen?2000:Math.min(15000,4000+SYN.fail*3000))}
+function synLoop(){clearTimeout(SYN.t);SYN.t=setTimeout(async()=>{if(!document.hidden)await synRun();if(SYN.t)synLoop()},CL.s?1000:chatOpen?2000:Math.min(25000,10000+SYN.fail*4000))}
 function synStart(){synStop();if(!synOK())return;setTimeout(()=>{const u=DB&&DB.session;if(u&&DB.tok[u])e2Ensure(u).catch(()=>{})},2500);SYN.t=1;synLoop();synSoon(200)}
 async function synRun(){if(SYN.busy){SYN.again=true;return}if(!synOK())return;SYN.busy=true;const uid=DB.session,g=GEN;try{await synPush(uid,g);await synPull(uid,g);await ackFlush(uid);SYN.fail=0}catch(e){SYN.fail++}finally{SYN.busy=false;if(SYN.again){SYN.again=false;synSoon(400)}}}
 async function synPush(uid,g){const m=U(uid);if(!m)return;const cur=synDocs(m);const L=SYS.last[uid]=SYS.last[uid]||{};const out=[];
@@ -1067,7 +1066,7 @@ addEventListener('DOMContentLoaded',()=>{
  const sp=$('#splash');let left=false,t2=0;
  const leave=()=>{if(left)return;left=true;clearTimeout(t1);sp.classList.add('out');t2=setTimeout(()=>sp.remove(),700);sp.addEventListener('transitionend',()=>{clearTimeout(t2);sp.remove()},{once:true});
   purgeLegacy().then(()=>{if(DB.session&&me())enterApp();else{DB.session=null;showAuth(DB.users.some(u=>!u.bot)?'login':'signup')}})};
- const t1=setTimeout(leave,1900);sp.addEventListener('click',leave)});
+ const t1=setTimeout(leave,1100);sp.addEventListener('click',leave)});
 
 /* ===== v6: OTP-only accounts ===== */
 function dropUsers(ids){const S=new Set(ids);DB.users=DB.users.filter(u=>!S.has(u.id));DB.posts=DB.posts.filter(p=>!S.has(p.uid));DB.posts.forEach(p=>{p.likes=p.likes.filter(x=>!S.has(x));p.reposts=(p.reposts||[]).filter(x=>!S.has(x));p.comments=p.comments.filter(c=>!S.has(c.uid))});
@@ -1291,7 +1290,7 @@ const YT_FEATURE=true;
 function ytc(){DB.yt=DB.yt||{on:false,key:'',ts:0,items:[],likes:[],saves:[],reps:[]};return DB.yt}
 function ytOn(){return YT_FEATURE&&RTAB==='reels'&&ytc().on&&ytc().key&&ytc().items.length>0}
 function ytReelHTML(v){const y=ytc(),lk=y.likes.includes(v.id),sv=y.saves.includes(v.id),rp=y.reps.includes(v.id);
- return `<section class="reel yt" data-yt="${v.id}" style="background-image:url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)"><div class="rside"><button class="lk ${lk?'liked':''}" data-a="ytlike" data-id="${v.id}" aria-label="Like">${ic('heart',lk,30)}<span>Like</span></button><button class="rpb ${rp?'on':''}" data-a="ytrep" data-id="${v.id}" aria-label="Repost">${ic('repost',0,30)}<span>Repost</span></button><button data-a="ytshare" data-id="${v.id}" aria-label="Share">${ic('sendp',0,28)}<span>Share</span></button><button class="svb" data-a="ytsave" data-id="${v.id}" aria-label="Save">${ic('bookmark',sv,28)}<span>Save</span></button></div><div class="rbot"><div class="u"><span style="font-weight:600">${esc(v.c||'YouTube')}</span><span class="ytb">YouTube Shorts</span></div><div class="cp">${esc(v.t||'')}</div></div></section>`}
+ return `<section class="reel yt" data-yt="${v.id}"><img class="yti" loading="lazy" alt="" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg"><div class="pausei">${ic('play',0,30)}</div><div class="rside"><button class="lk ${lk?'liked':''}" data-a="ytlike" data-id="${v.id}" aria-label="Like">${ic('heart',lk,30)}<span>Like</span></button><button class="rpb ${rp?'on':''}" data-a="ytrep" data-id="${v.id}" aria-label="Repost">${ic('repost',0,30)}<span>Repost</span></button><button data-a="ytshare" data-id="${v.id}" aria-label="Share">${ic('sendp',0,28)}<span>Share</span></button><button class="svb" data-a="ytsave" data-id="${v.id}" aria-label="Save">${ic('bookmark',sv,28)}<span>Save</span></button></div><div class="rbot"><div class="u"><span style="font-weight:600">${esc(v.c||'YouTube')}</span></div><div class="cp">${esc(v.t||'')}</div></div></section>`}
 /* ranked, non-repeating reels order (Instagram-like) */
 const RSES={reels:{order:[]},friends:{order:[]}};let RSIG='';
 const YTQ=['#shorts funny','#shorts music','#shorts travel','#shorts food','#shorts sports','#shorts science','#shorts nature','#shorts dance','#shorts tech','#shorts art','#shorts animals','#shorts cooking'];
@@ -1317,23 +1316,45 @@ async function ytLoad(force){if(!YT_FEATURE)return;const y=ytc();if(!y.on||!y.ke
   if(y.items.length>150){const keep=y.items.filter(v=>!sn['y:'+v.id]);y.items=keep.concat(y.items.filter(v=>sn['y:'+v.id])).slice(0,150)}
   y.ts=y.lt=Date.now();save();if(TAB==='reels'&&!PG.length&&!document.querySelector('#rs .reel'))renderReels()}
  catch(e){toast("Couldn't load YouTube Shorts")}finally{YTBUSY=false}}
-function ytCmd(sec,fn){const f=sec.querySelector('iframe');if(f&&f.contentWindow)try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:''}),'*')}catch(e){}}
+function ytCmd(sec,fn,args){const f=sec.querySelector('iframe');if(f&&f.contentWindow)try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:args||''}),'*')}catch(e){}}
 function ytMuteAll(){$$('.reel.yt').forEach(r=>ytCmd(r,RMUTE?'mute':'unMute'))}
-function ytSync(sec){const on=sec.classList.contains('act');clearTimeout(sec._yt);
- if(!on){const f=sec.querySelector('iframe');if(f)f.remove();sec.classList.remove('paused');return}
- sec._yt=setTimeout(()=>{if(!sec.classList.contains('act')||sec.querySelector('iframe'))return;const id=sec.dataset.yt,i=document.createElement('iframe');
-  i.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&loop=1&playlist='+id+'&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1';
-  i.allow='autoplay; encrypted-media';i.title='YouTube Shorts';i.addEventListener('load',()=>{setTimeout(()=>{if(!RMUTE)ytCmd(sec,'unMute');ytCmd(sec,'playVideo')},700)});sec.prepend(i)},350)}
+function ytSync(sec,now){const on=sec.classList.contains('act');clearTimeout(sec._yt);
+ if(!on){const f=sec.querySelector('iframe');if(f)f.remove();sec.classList.remove('paused');delete sec.dataset.play;return}
+  sec._yt=setTimeout(()=>{if(!sec.classList.contains('act')||sec.querySelector('iframe'))return;const id=sec.dataset.yt,i=document.createElement('iframe');
+  const W=sec.clientWidth||360,H=sec.clientHeight||640,k=Math.max(W/360,H/640);
+  i.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&loop=1&playlist='+id+'&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&cc_load_policy=0&enablejsapi=1';
+  i.style.cssText='position:absolute;border:0;background:#000;pointer-events:none;width:360px;height:800px;left:'+(W-360*k)/2+'px;top:'+(H-800*k)/2+'px;transform:scale('+k+');transform-origin:0 0;opacity:0;transition:opacity .35s';
+  i.allow='autoplay; encrypted-media';i.title='YouTube Shorts';i.addEventListener('load',()=>{i.style.opacity=1;setTimeout(()=>{if(!RMUTE)ytCmd(sec,'unMute');ytCmd(sec,'setPlaybackQuality',['small']);ytCmd(sec,'playVideo')},700)});sec.prepend(i)},now?0:350)}
 const ytTog=(k,id)=>{const a=ytc()[k],i=a.indexOf(id);i>-1?a.splice(i,1):a.push(id);save();return i===-1};
 ACT.ytlike=el=>{const on=ytTog('likes',el.dataset.id);el.classList.toggle('liked',on);el.innerHTML=ic('heart',on,30)+'<span>Like</span>'};
-ACT.ytrep=el=>{const on=ytTog('reps',el.dataset.id);el.classList.toggle('on',on);toast(on?'Reposted (only you see this)':'Repost removed')};
-ACT.ytsave=el=>{const on=ytTog('saves',el.dataset.id);el.innerHTML=ic('bookmark',on,28)+'<span>Save</span>';toast(on?'Saved':'Removed from saved')};
-ACT.ytshare=async el=>{const u='https://www.youtube.com/shorts/'+el.dataset.id;try{if(navigator.share){await navigator.share({title:'YouTube Shorts',url:u});return}}catch(e){return}try{await navigator.clipboard.writeText(u);toast('Link copied')}catch(e){toast(u)}};
+ACT.ytrep=el=>{const on=ytTog('reps',el.dataset.id);el.classList.toggle('on',on);toast(on?'Reposted':'Repost removed')};
+ACT.ytsave=el=>{const on=ytTog('saves',el.dataset.id);const y=ytc();y.smeta=y.smeta||{};if(on){const v=y.items.find(x=>x.id===el.dataset.id);if(v)y.smeta[v.id]=v}else delete y.smeta[el.dataset.id];el.innerHTML=ic('bookmark',on,28)+'<span>Save</span>';toast(on?'Saved':'Removed from saved')};
+ACT.ytshare=el=>openShare('yt',el.dataset.id);
 TITLES.yt=()=>'YouTube Shorts';
 SP.yt=()=>{const y=ytc();return `<div class="sec-s" style="padding-top:12px">Mix YouTube Shorts into Reels. Shorts come from YouTube and open no profile. Your key stays on this phone only.</div><div class="sr" data-a="ytsw"><div class="gr">Show YouTube Shorts<small>${y.on?'On':'Off'}</small></div><span class="sw2 ${y.on?'on':''}"></span></div>${sSec('YouTube API key')}<div style="padding:4px 16px 8px"><input id="ykey" data-input="ykey" placeholder="${y.key?'Key saved ('+y.key.slice(0,4)+'…) · paste to replace':'Paste your key here'}" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div style="padding:0 16px 12px;display:flex;gap:8px"><button class="btn sm" data-a="ytksave">Save key</button><button class="btn sec sm" data-a="ytref">Refresh Shorts</button></div><div class="sec-s">${y.items.length?y.items.length+' Shorts ready · refreshed '+new Date(y.ts).toLocaleString():'No Shorts loaded yet.'} New Shorts are fetched only when you've watched most of the current ones, so your free daily limit stays safe.</div>`};
 let YKT='';ACT_IN.ykey=el=>YKT=el.value.trim();
 ACT.ytsw=()=>{const y=ytc();if(!y.on&&!y.key)return toast('First save your YouTube key');y.on=!y.on;save();refreshTop();if(y.on)ytLoad()};
 ACT.ytksave=()=>{if(YKT.length<20)return toast('That key looks too short');const y=ytc();y.key=YKT;y.on=true;y.ts=0;YKT='';save();refreshTop();toast('Key saved');ytLoad(true)};
 ACT.ytref=()=>{if(!ytc().key)return toast('First save your YouTube key');ytLoad(true);toast('Refreshing…')};
+
+/* ===== v12: home reel strips, shorts in search/saved ===== */
+function reelPool(){const m=me(),sn=rSeen(),own=[],yt=[];
+ DB.posts.filter(p=>p.type==='reel'&&U(p.uid)&&!U(p.uid).bot&&!m.blocked.includes(p.uid)&&!m.hidden.includes(p.id)).sort((a,b)=>(!!sn['p:'+a.id]-!!sn['p:'+b.id])||b.ts-a.ts).slice(0,6).forEach(p=>own.push({k:'p:'+p.id,img:mSrc(p.media[0]),f:fstyle(p.media[0].filter),n:U(p.uid).username}));
+ const y=ytc();if(YT_FEATURE&&y.on&&y.key)y.items.filter(v=>!sn['y:'+v.id]).slice(0,6).forEach(v=>yt.push({k:'y:'+v.id,img:'https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg',f:'',n:v.c||'YouTube'}));
+ const out=[];for(let i=0;i<Math.max(own.length,yt.length);i++){if(own[i])out.push(own[i]);if(yt[i])out.push(yt[i])}return out}
+function stripHTML(L){if(L.length<2)return '';return `<div class="rstrip"><div class="rst"><b>${ic('reels',0,18)} Reels</b><button data-a="tab" data-t="reels">See all</button></div><div class="rsc">${L.map(c=>`<div class="rc" data-a="rgo" data-k="${c.k}"><i style="background-image:url(${c.img});${c.f?'filter:'+c.f:''}"></i><em>${ic('play',1,14)}</em><span>${esc(c.n)}</span></div>`).join('')}</div></div>`}
+function mixFeed(ps){const pool=reelPool();const A=pool.filter((_,i)=>i%2===0),B=pool.filter((_,i)=>i%2===1);
+ return ps.map((p,i)=>postHTML(p)+(i===1?stripHTML(pool.slice(0,6)):i===6?stripHTML(pool.slice(6,12)):'')).join('')}
+let RFOC=null;
+function rFocus(){if(!RFOC)return;const k=RFOC,sec=document.querySelector(k[0]==='y'?`#rs [data-yt="${k.slice(2)}"]`:`#rs [data-id="${k.slice(2)}"]`);const rs=$('#rs');if(sec&&rs){rs.scrollTop=sec.offsetTop;if(rs.clientHeight>0&&Math.abs(rs.scrollTop-sec.offsetTop)<4)RFOC=null}}
+ACT.rgo=el=>{const k=el.dataset.k;RFOC=k;if(k[0]==='y'){const y=ytc(),id=k.slice(2);if(!y.items.some(v=>v.id===id)){const v=(y.smeta||{})[id]||(YSQ.items||[]).find(x=>x.id===id);if(v)y.items.push(v)}}RTAB='reels';PG.length&&closeAllPages();go('reels');[150,450,900,1600].forEach(t=>setTimeout(rFocus,t))};
+const YSQ={q:'',items:[]};
+function ytHits(term){const y=ytc();if(!YT_FEATURE||!y.key)return [];const t=term.toLowerCase();const a=y.items.filter(v=>((v.t||'')+' '+(v.c||'')).toLowerCase().includes(t));const b=YSQ.q===t?YSQ.items:[];const seen=new Set(),o=[];a.concat(b).forEach(v=>{if(!seen.has(v.id)){seen.add(v.id);o.push(v)}});return o.slice(0,24)}
+function ytSaved(){const y=ytc();return y.saves.map(id=>(y.smeta||{})[id]||y.items.find(v=>v.id===id)).filter(Boolean)}
+function ytGrid(L){return L.length?`<div class="grid sq">${L.map(v=>`<div class="tile" data-a="rgo" data-k="y:${v.id}"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy"><span class="bd">${ic('play',0,20)}</span></div>`).join('')}</div>`:''}
+async function ytSearch(q){const y=ytc(),t=q.trim().toLowerCase();if(!YT_FEATURE||!y.on||!y.key||t.length<2||YSQ.q===t)return;YSQ.q=t;YSQ.items=[];
+ try{const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoDuration=short&videoEmbeddable=true&maxResults=12&q='+encodeURIComponent(t+' #shorts')+'&key='+encodeURIComponent(y.key));const j=await r.json();if(j.error)return;
+  YSQ.items=(j.items||[]).filter(i=>i.id&&i.id.videoId).map(i=>({id:i.id.videoId,t:i.snippet.title,c:i.snippet.channelTitle}));if(typeof updSearch==='function'&&SEARCHQ.trim().toLowerCase()===t)updSearch()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{$$('.reel.yt.act').forEach(r=>ytCmd(r,document.hidden?'pauseVideo':(r.classList.contains('paused')?'pauseVideo':'playVideo')))});
 
 window.__gramly=1;
