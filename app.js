@@ -870,7 +870,7 @@ const TITLES={root:T=>T('settings'),acct:()=>'Accounts Center',acct_profiles:()=
 const SP={
 root(){const m=me();return `<div class="srch">${ic('search',0,18)}<input data-input="filt" placeholder="Search settings" aria-label="Search settings"></div>
  ${sSec('Your content')}${sRow('bookmark','Saved','Posts and reels you saved','saved')}${sSec('Your account')}${sRow('user2','Accounts Center','Profiles, personal details, security','acct')}
- ${sSec('How you use Gramly')}${sRow('at','How others can interact with you','Messages, tags, comments, hidden words','interact')}${sRow('eye','What you see','Favorites, muted, suggested content','what')}${sRow('lock','Message lock','Fingerprint, face or password','mlock')}${YT_FEATURE?sRow('reels','YouTube Shorts','Show Shorts in Reels','yt'):''}${sRow('gear','Your app and media','Theme, accessibility, language, data','media')}${sRow('chart','For professionals','Creator account and insights','pro')}
+ ${sSec('How you use Gramly')}${sRow('at','How others can interact with you','Messages, tags, comments, hidden words','interact')}${sRow('eye','What you see','Favorites, muted, suggested content','what')}${sRow('lock','Message lock','Fingerprint, face or password','mlock')}${sRow('bell','Notifications','Messages and calls when the app is closed','notif')}${YT_FEATURE?sRow('reels','YouTube Shorts','Show Shorts in Reels','yt'):''}${sRow('gear','Your app and media','Theme, accessibility, language, data','media')}${sRow('chart','For professionals','Creator account and insights','pro')}
  ${sSec('Your activity')}${sRow('clock','Your activity','Time spent, likes, comments, deleted','activity')}${sRow('bell','Notifications','Push notification preferences','notif')}
  ${sSec('Who can see your content')}${sRow('lock','Privacy and safety','Private account, Close Friends, blocked','privacy')}
  ${sSec('More info and support')}${sRow('info','Help and info','Account status, privacy policy','help')}
@@ -990,7 +990,7 @@ async function synPush(uid,g){const m=U(uid);if(!m)return;const cur=synDocs(m);c
  for(const[k,d]of cur){const h=light(d.data);if(L[k]!==h)out.push({k,h,row:{coll:d.coll,id:d.id,to_uid:d.to||null,data:d.data,deleted:false}})}
  for(const k of Object.keys(L)){if(!cur.has(k)){const i=k.indexOf('|');out.push({k,h:null,row:{coll:k.slice(0,i),id:k.slice(i+1),to_uid:null,data:null,deleted:true}})}}
  await E2.p[uid];
- for(let j=out.length-1;j>=0;j--){const x=out[j];if(x.row.coll==='msg'&&x.row.data){try{await e2Peer(x.row.to_uid);const enc=await e2Enc(uid,x.row.to_uid,x.row.data);if(!enc){out.splice(j,1);continue}x.row.data=enc}catch(e){out.splice(j,1)}}}
+ for(let j=out.length-1;j>=0;j--){const x=out[j];if(x.row.coll==='msg'&&x.row.data){try{await e2Peer(x.row.to_uid);const enc=await e2Enc(uid,x.row.to_uid,x.row.data);if(!enc){out.splice(j,1);continue}{const m0=x.row.data.m||{};enc.k=m0.t==='sig'?(m0.k==='offer'?'c':'a'):'m'}x.row.data=enc}catch(e){out.splice(j,1)}}}
  if(g!==GEN||DB.session!==uid)return;
  if(!out.length)return;
  let i=0;while(i<out.length){let sz=0;const ch=[];while(i<out.length&&(ch.length<25)&&(sz<700000||!ch.length)){sz+=JSON.stringify(out[i].row).length;ch.push(out[i++])}
@@ -1441,5 +1441,23 @@ function vidSyncAll(){const live=TAB==='reels'&&!PG.length&&!document.hidden&&!S
 const PVO=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(!(v instanceof HTMLVideoElement))return;const sv=me()&&me().s.dataSaver;if(e.isIntersecting&&e.intersectionRatio>.6&&!document.hidden&&!sv){v.preload='auto';v.play().catch(()=>{});const b=v.nextElementSibling;if(b&&b.classList.contains('pvb'))b.style.display='none'}else{v.pause()}}),{threshold:[0,.6,1]});
 new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;(n.matches&&n.matches('video.pv')?[n]:[...n.querySelectorAll?n.querySelectorAll('video.pv'):[]]).forEach(v=>PVO.observe(v))}))}).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('click',e=>{const v=e.target.closest&&e.target.closest('.media');if(!v)return;const pv=v.querySelector('video.pv');if(!pv)return;if(pv.paused){pv.play().catch(()=>{});const b=v.querySelector('.pvb');if(b)b.style.display='none'}else{pv.muted=!pv.muted;toast(pv.muted?'Sound off':'Sound on')}},true);
+
+/* ===== v16: push notifications when the app is closed (Web Push) ===== */
+const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const u8=b=>{const p='='.repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+async function pushKey(){const r=await fetch(SB_URL+'/functions/v1/push',{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}});if(!r.ok)throw new Error('nofn');const j=await r.json();if(!j.key)throw new Error('nokey');return j.key}
+async function pushEnable(){if(!pushSupported())return toast("This browser can't show notifications");if(!synOK())return toast('Sign in and go online first');
+ const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Notifications are blocked. Allow them in the browser settings.');
+ let key;try{key=await pushKey()}catch(e){return toast("Notification server isn't set up yet")}
+ try{const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(sub){const cur=sub.options&&sub.options.applicationServerKey;if(cur&&btoa(String.fromCharCode(...new Uint8Array(cur))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')!==key){await sub.unsubscribe();sub=null}}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)});
+  const j=sub.toJSON?sub.toJSON():sub;const r=await sbq('/rest/v1/push_subs?on_conflict=endpoint',{m:'POST',h:{Prefer:'resolution=merge-duplicates,return=minimal'},b:[{endpoint:j.endpoint,sub:j}]});
+  if(!r.ok)return toast("Couldn't save notification settings");DB.push={on:true,ep:j.endpoint};save();toast('Notifications are on')}catch(e){toast("Couldn't turn on notifications")}}
+async function pushDisable(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){const ep=sub.endpoint;await sub.unsubscribe();try{await sbq('/rest/v1/push_subs?endpoint=eq.'+encodeURIComponent(ep),{m:'DELETE'})}catch(e){}}}catch(e){}DB.push={on:false};save();toast('Notifications are off')}
+TITLES.notif=()=>'Notifications';
+SP.notif=()=>{const on=!!(DB.push&&DB.push.on)&&(!pushSupported()||Notification.permission==='granted');const sup=pushSupported();
+ return `<div class="sec-s" style="padding-top:12px">Get a notification for new messages and incoming calls even when Gramly is closed. Notifications only say who wrote, never what. Your messages stay end-to-end encrypted.</div>${sup?`<div class="sr" data-a="pushsw"><div class="gr">Notifications on this phone<small>${on?'On':Notification.permission==='denied'?'Blocked in browser settings':'Off'}</small></div><span class="sw2 ${on?'on':''}"></span></div>${on?`<div style="padding:8px 16px"><button class="btn sec sm" data-a="pushtest">Send a test notification</button></div>`:''}`:`<div class="sec-s">This browser does not support notifications. Install Gramly from Chrome to the home screen.</div>`}`};
+ACT.pushsw=async()=>{if(DB.push&&DB.push.on)await pushDisable();else await pushEnable();refreshTop()};
+ACT.pushtest=async()=>{try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('Gramly',{body:'Notifications are working 🎉',icon:'./icon-192.png',tag:'test'})}catch(e){toast("Couldn't show a notification")}};
 
 window.__gramly=1;
