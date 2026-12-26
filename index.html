@@ -12,7 +12,7 @@
 <title>Gramly</title>
 <style>#bootmsg{position:fixed;inset:0;z-index:9999;background:#000;color:#fff;font:16px/1.5 sans-serif;display:none;align-items:center;justify-content:center;padding:28px;text-align:center}#bootmsg code{background:#262626;padding:2px 6px;border-radius:4px}</style>
 <script>function bootFail(n){var e=document.getElementById('bootmsg');if(e){e.style.display='flex';e.querySelector('b').textContent=n}}</script>
-<link rel="stylesheet" href="./style.css?v=19" onerror="bootFail('style.css')">
+<link rel="stylesheet" href="./style.css?v=20" onerror="bootFail('style.css')">
 </head>
 <body>
 <div id="bootmsg"><div><p><b>file</b> লোড হয়নি।</p><p><code>index.html</code>, <code>style.css</code>, <code>app.js</code> একই ফোল্ডারে রাখুন, তারপর সেই ফোল্ডারে <code>python -m http.server 8000</code> চালিয়ে <code>http://localhost:8000/</code> খুলুন।</p></div></div>
@@ -31,7 +31,7 @@
 <input type="file" id="docIn" hidden>
 <input type="file" id="galIn" accept="image/*,video/*" hidden>
 <input type="file" id="vidIn" accept="video/*" hidden>
-<script src="./app.js?v=19" onerror="bootFail('app.js')"></script>
+<script src="./app.js?v=20" onerror="bootFail('app.js')"></script>
 <script>if("serviceWorker" in navigator&&location.protocol.indexOf("http")==0)addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){})});setTimeout(function(){if(!window.__gramly)bootFail("app.js")},4000)</script>
 </body>
 </html>

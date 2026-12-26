@@ -484,12 +484,15 @@ function activeStories(id){const m=me(),u=U(id);if(!u||!m)return[];return DB.sto
 function storyState(id){const its=activeStories(id);if(!its.length)return '';const seen=DB.seen[me().id]||[];const un=its.filter(s=>!seen.includes(s.id));if(!un.length)return 'r2';return un.some(s=>s.aud==='cf')?'r3':'r1'}
 const bgHTML=it=>it.art!=null?`<div class="bgi" style="background-image:url(${art(it.art)})"></div>`:it.src?`<div class="bgi" style="background-image:url(${it.src})"></div>`:`<div class="bgi" style="background:${it.bg||BGS[0]}"></div>`;
 const seenCount=it=>3+(parseInt(it.id.slice(0,3),36)||5)%27;
-function stkHTML(it,m){return(it.stk||[]).map((s,i)=>{
+const stkPos=s=>s.x!=null?` style="left:${s.x}%;top:${s.y}%;transform:translate(-50%,-50%) rotate(${s.r||0}deg) scale(${s.z||1})"`:'';
+function stkHTML(it,m,edit){const h=stkHTML0(it,m);return edit?h.replace(/ data-(a|enter)="[^"]*"/g,''):h}
+function stkHTML0(it,m){return(it.stk||[]).map((s,i)=>{
  if(s.k==='poll'){const v=s.v||{};const mine=v[m.id];const A=12+Object.values(v).filter(x=>x==='a').length,B=9+Object.values(v).filter(x=>x==='b').length,tot=A+B;
-  return `<div class="stk poll"><div class="q">${esc(s.q)}</div><div class="o">${['a','b'].map(k=>{const pc=Math.round((k==='a'?A:B)/tot*100);return `<button data-a="svpoll" data-i="${i}" data-v="${k}">${mine?`<i style="width:${pc}%"></i><span style="position:relative">${esc(s[k])} ${pc}%${mine===k?' ✓':''}</span>`:esc(s[k])}</button>`}).join('')}</div></div>`}
- if(s.k==='music')return `<div class="stk mus" data-a="svmus">${ic('music',0,18)}<span>${esc(s.name)}</span></div>`;
- if(s.k==='loc')return `<div class="stk loc">${ic('pin',0,16)} ${esc(s.name)}</div>`;
- if(s.k==='q')return `<div class="stk qa"><div>${esc(s.text)}</div><input class="qin" data-enter="svqa" data-i="${i}" placeholder="Type something…" maxlength="120" autocomplete="off"></div>`;return ''}).join('')}
+  return `<div class="stk poll" data-si="${i}"${stkPos(s)}><div class="q">${esc(s.q)}</div><div class="o">${['a','b'].map(k=>{const pc=Math.round((k==='a'?A:B)/tot*100);return `<button data-a="svpoll" data-i="${i}" data-v="${k}">${mine?`<i style="width:${pc}%"></i><span style="position:relative">${esc(s[k])} ${pc}%${mine===k?' ✓':''}</span>`:esc(s[k])}</button>`}).join('')}</div></div>`}
+ if(s.k==='music')return `<div class="stk mus" data-a="svmus" data-si="${i}"${stkPos(s)}>${ic('music',0,18)}<span>${esc(s.name)}</span></div>`;
+ if(s.k==='loc')return `<div class="stk loc" data-si="${i}"${stkPos(s)}>${ic('pin',0,16)} ${esc(s.name)}</div>`;
+ if(s.k==='q')return `<div class="stk qa" data-si="${i}"${stkPos(s)}><div>${esc(s.text)}</div><input class="qin" data-enter="svqa" data-i="${i}" placeholder="Type something…" maxlength="120" autocomplete="off"></div>`;return ''}).join('')}
+const txtsHTML=it=>(it.txts||[]).map((t,i)=>`<div class="sctx" data-ti="${i}" style="left:${t.x}%;top:${t.y}%;font-size:${(t.sz*100).toFixed(2)}cqw;color:${t.c||'#fff'};transform:translate(-50%,-50%) rotate(${t.r||0}deg)">${esc(t.t)}</div>`).join('');
 let ST=null;
 function openStories(uids,startUid,opt={}){if(ST)return;const m=me();
  const groups=opt.items?[{uid:uids[0],items:opt.items,hl:1}]:uids.map(u=>({uid:u,items:activeStories(u)})).filter(g=>g.items.length);
@@ -502,7 +505,7 @@ function openStories(uids,startUid,opt={}){if(ST)return;const m=me();
  const likeBtn=(it)=>{const l=(it.likes||[]).includes(m.id);return `<button class="${l?'liked':''}" data-a="svlike" aria-label="Like">${ic('heart',l,28)}</button>`};
  function draw(){const g=groups[gi],it=g.items[ii],u=U(g.uid);if(!g.hl&&!seen.includes(it.id)){seen.push(it.id);save()}
   const own=g.uid===m.id;
-  el.innerHTML=`<div class="bars">${g.items.map((_,i)=>`<i><b style="width:${i<ii?100:0}%"></b></i>`).join('')}</div><div class="hd">${av(u,34)}<b>${esc(u.username)}</b><small>${it.ts?ago(it.ts,1):''}</small>${it.aud==='cf'?'<span style="background:#1ad65c;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700">Close Friends</span>':''}<span class="x"><button data-a="svmore" aria-label="More">${ic('more',0,24)}</button><button data-a="svclose" aria-label="Close">${ic('x',0,26)}</button></span></div><div class="svm">${bgHTML(it)}${it.vid?`<video class="svv" src="${it.vid}" poster="${it.src||''}" autoplay playsinline loop></video>`:''}${it.text?`<div class="tx" style="color:${it.col||'#fff'};font-size:${it.sz||28}px">${esc(it.text)}</div>`:''}<div class="stkw" style="display:contents">${stkHTML(it,m)}</div></div>
+  el.innerHTML=`<div class="bars">${g.items.map((_,i)=>`<i><b style="width:${i<ii?100:0}%"></b></i>`).join('')}</div><div class="hd">${av(u,34)}<b>${esc(u.username)}</b><small>${it.ts?ago(it.ts,1):''}</small>${it.aud==='cf'?'<span style="background:#1ad65c;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700">Close Friends</span>':''}<span class="x"><button data-a="svmore" aria-label="More">${ic('more',0,24)}</button><button data-a="svclose" aria-label="Close">${ic('x',0,26)}</button></span></div><div class="svm">${bgHTML(it)}${it.vid?`<video class="svv" src="${it.vid}" poster="${it.src||''}" autoplay playsinline loop></video>`:''}${it.text?`<div class="tx" style="color:${it.col||'#fff'};font-size:${it.sz||28}px">${esc(it.text)}</div>`:''}${txtsHTML(it)}<div class="stkw" style="display:contents">${stkHTML(it,m)}</div></div>
   <div class="bt">${own?`<div style="display:flex;justify-content:space-between;align-items:center"><button data-a="svseen" style="display:flex;gap:6px;align-items:center">${ic('eye',0,20)} ${seenCount(it)} viewers</button><button data-a="svdel" aria-label="Delete story">${ic('trash',0,22)}</button></div>`:`<div class="emo">${['❤️','🙌','🔥','😢','😮','😂'].map(e=>`<button data-a="svemo" data-e="${e}">${e}</button>`).join('')}</div><div class="rep"><input id="svin" placeholder="Reply to ${esc(u.username)}…" maxlength="200" data-enter="svreply" autocomplete="off"><span id="svlk">${likeBtn(it)}</span><button data-a="svshare" aria-label="Share">${ic('sendp',0,26)}</button></div>`}</div>`;
   elapsed=0;DUR=it.vid?Math.max(2000,(it.dur||15)*1000):5000;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);syncAudio()}
  function upd(){const it=groups[gi].items[ii];const w=$('.stkw',el);if(w)w.innerHTML=stkHTML(it,m);const l=$('#svlk',el);if(l)l.innerHTML=likeBtn(it)}
@@ -542,46 +545,65 @@ ACT.svmact=stg(el=>{const k=el.dataset.k,{g}=ST.cur(),m=me();closeSheets();
 /* creator */
 let SCR=null;
 const FIL=[['Normal','none'],['Warm','sepia(.35) saturate(1.3)'],['Cool','hue-rotate(190deg) saturate(1.1)'],['B&W','grayscale(1)'],['Fade','contrast(.85) brightness(1.1) saturate(.8)'],['Vivid','saturate(1.6) contrast(1.1)']];
-function openStoryCreator(pre={}){if(SCR)return;const m=me();const S={bg:0,art:pre.art??null,src:pre.src??null,text:'',sz:28,col:'#fff',stk:[],aud:'all',fi:0,step:(pre.art!=null||pre.src)?'edit':'pick'};
+function openStoryCreator(pre={}){if(SCR)return;const m=me();const S={bg:0,art:pre.art??null,src:pre.src??null,text:'',txts:[],sel:-1,sz:28,col:'#fff',stk:[],aud:'all',fi:0,step:(pre.art!=null||pre.src)?'edit':'pick'};
  const el=document.createElement('div');el.className='scv';$('#layer').append(el);
  const bgs=()=>S.art!=null?`background:url(${art(S.art)}) center/cover`:S.src?`background:url(${S.src}) center/cover`:`background:${BGS[S.bg]}`;
  function draw(){
-  if(S.step==='pick'){el.innerHTML=`<div class="sce"><div class="sct"><button data-a="scclose" aria-label="Close">${ic('x',0,28)}</button><b style="font-size:18px">Add to story</b><span style="width:28px"></span></div><div class="scpk"><button data-a="sccam"><span>${ic('cam',0,34)}</span>Camera</button><button data-a="scphoto"><span>${ic('image',0,34)}</span>Gallery</button><button data-a="sctextm"><span style="font-size:30px;font-weight:700">Aa</span>Text</button><button data-a="scmusic"><span>${ic('music',0,34)}</span>Music</button></div><p class="scnote">Choose a photo from your gallery, take a new one, or write a text story.</p></div>`;return}
+  if(S.step==='pick'){el.innerHTML=`<div class="sce"><div class="sct"><button data-a="scclose" aria-label="Close">${ic('x',0,28)}</button><b style="font-size:18px">Add to story</b><span style="width:28px"></span></div><div class="scpk2"><button class="scbig" data-a="sccam"><span>${ic('cam',0,44)}</span>Camera</button><button class="scbig sg" data-a="scphoto"><span>${ic('image',0,44)}</span>Gallery</button></div><div class="scchips"><button data-a="sctextm"><b>Aa</b> Text</button><button data-a="scmusic">${ic('music',0,18)} Music</button></div><p class="scnote">Take a photo or video, or choose one from your gallery.</p></div>`;return}
   const photo=S.art!=null||S.src,mus=S.stk.find(x=>x.k==='music');
-  el.innerHTML=`<div class="sce"><div class="scc2" style="position:absolute;inset:0"><div class="scbgl" style="${bgs()};filter:${S.src?FIL[S.fi][1]:'none'}"></div><textarea id="sctext" placeholder="${photo?'Add a caption…':'Tap to type'}" maxlength="140" style="font-size:${S.sz}px;color:${S.col}">${esc(S.text)}</textarea>${stkHTML(S,m)}</div>
+  el.innerHTML=`<div class="sce"><div class="scc2" style="position:absolute;inset:0"><div class="scbgl" style="${bgs()};filter:${S.src?FIL[S.fi][1]:'none'}"></div>${txtsHTML(S)}${stkHTML(S,m,1)}</div>${(!S.txts.length&&!S.stk.length&&!photo)?'<div class="schint">Tap Aa to add text</div>':''}
   <button class="scback" data-a="scback" aria-label="Back">${ic('back',0,26)}</button>
-  ${mus?`<div class="scmusc">${ic('music',0,16)}<span>${esc(mus.name)}</span><button data-a="scmusx" aria-label="Remove music">${ic('x',0,14)}</button></div>`:''}
   <div class="sctools"><button data-a="scfocus" aria-label="Text">Aa</button><button data-a="scstkm" aria-label="Stickers">😊</button><button data-a="scmusic" aria-label="Music">${ic('music',0,24)}</button>${S.src?`<button data-a="scfil" aria-label="Filter">✨</button>`:''}<button data-a="sccol" aria-label="Text colour"><i style="display:block;width:22px;height:22px;border-radius:50%;background:${S.col};border:2px solid #fff"></i></button></div>
   ${photo?'':`<div class="scsw">${BGS.map((b,i)=>`<span class="swt ${S.bg===i?'on':''}" data-a="scbg" data-i="${i}" style="background:${b}"></span>`).join('')}${[3,9,15,21,27,33].map(a=>`<span class="swt ${S.art===a?'on':''}" data-a="scart" data-i="${a}" style="background-image:url(${art(a)})"></span>`).join('')}</div>`}
   ${S.src&&S.fi?`<div class="scfn">${FIL[S.fi][0]}</div>`:''}
   <div class="scbot"><button class="pill" data-a="scgo" data-v="all"><span class="pav">${av(m,26)}</span>Your stories</button><button class="pill" data-a="scgo" data-v="cf"><span class="cfg">★</span>Close Friends</button><button class="gobtn" data-a="scgo" data-v="${S.aud}" aria-label="Share">${ic('chev',0,24)}</button></div></div>`;
-  $('#sctext',el).oninput=e=>S.text=e.target.value}
+  gestures(el,S)}
  const onKey=e=>{if(e.key==='Escape'&&!$('.sw:not(.out)')&&!$('.md'))SCR&&SCR.close()};document.addEventListener('keydown',onKey);
  SCR={S,el,draw,close(){document.removeEventListener('keydown',onKey);el.remove();SCR=null}};draw()}
 ACT.scclose=()=>SCR&&SCR.close();
-const scd=()=>{SCR.S.text=($('#sctext',SCR.el)||{value:SCR.S.text}).value;SCR.draw()};
+async function addTxt(){const S=SCR.S;const r=await ask('Add text',[{ph:'Type something…',max:120,area:1}],'Add');if(!r||!r[0].trim()||!SCR)return;S.txts.push({t:r[0].trim(),x:50,y:[45,28,62,18,72][S.txts.length%5],sz:.075,r:0,c:S.col});S.sel=S.txts.length-1;SCR.draw()}
+async function editTxt(i){const S=SCR.S,t=S.txts[i];const r=await ask('Edit text',[{ph:'Text',val:t.t,max:120,area:1}],'Save','Leave it empty to delete this text.');if(!r||!SCR)return;if(!r[0].trim()){S.txts.splice(i,1);S.sel=-1}else t.t=r[0].trim();SCR.draw()}
+function stkMenu(i){const S=SCR.S,s=S.stk[i];if(!s)return;sheet(()=>`<div class="sh-t">${s.k==='music'?'Music':'Sticker'}</div>${s.k==='music'?`<button class="li" data-a="scmusic">${ic('music',0,22)}<div class="gr">Change song</div></button>`:''}<button class="li" data-a="scstkdel" data-i="${i}">${ic('trash',0,22)}<div class="gr" style="color:var(--red)">Remove</div></button>`)}
+ACT.scstkdel=el=>{const S=SCR.S;const s=S.stk[+el.dataset.i];if(s&&s.k==='music')previewAudio(null);S.stk.splice(+el.dataset.i,1);closeSheets();SCR.draw()};
+function gestures(root,S){
+ const box=$('.scc2',root);if(!box)return;const P=new Map();let tgt=null,g=null,moved=0,t0=0;
+ const item=e=>e.target.closest('.sctx,.stk');
+ const data=n=>n.classList.contains('sctx')?S.txts[+n.dataset.ti]:S.stk[+n.dataset.si];
+ const apply=(n,d)=>{if(n.classList.contains('sctx'))n.style.cssText=`left:${d.x}%;top:${d.y}%;font-size:${(d.sz*100).toFixed(2)}cqw;color:${d.c||'#fff'};transform:translate(-50%,-50%) rotate(${d.r||0}deg)`;else n.style.cssText=`left:${d.x}%;top:${d.y}%;transform:translate(-50%,-50%) rotate(${d.r||0}deg) scale(${d.z||1})`};
+ const start=()=>{const d=data(tgt);if(d.x==null){const R=box.getBoundingClientRect(),B=tgt.getBoundingClientRect();d.x=(B.left+B.width/2-R.left)/R.width*100;d.y=(B.top+B.height/2-R.top)/R.height*100}
+  const pts=[...P.values()];g={d,x:d.x,y:d.y,r:d.r||0,sz:d.sz,z:d.z||1,p0:pts.map(p=>({x:p.x,y:p.y}))}};
+ box.addEventListener('pointerdown',e=>{const n=item(e);if(!n&&!tgt)return;if(n&&!tgt){tgt=n;moved=0;t0=Date.now()}if(!tgt)return;e.preventDefault();try{box.setPointerCapture(e.pointerId)}catch(_){}P.set(e.pointerId,{x:e.clientX,y:e.clientY});start()});
+ box.addEventListener('pointermove',e=>{if(!tgt||!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});const pts=[...P.values()],R=box.getBoundingClientRect(),d=g.d;
+  if(pts.length===1){const dx=pts[0].x-g.p0[0].x,dy=pts[0].y-g.p0[0].y;moved=Math.max(moved,Math.hypot(dx,dy));d.x=Math.max(2,Math.min(98,g.x+dx/R.width*100));d.y=Math.max(2,Math.min(98,g.y+dy/R.height*100))}
+  else if(pts.length>=2){moved=99;const a=g.p0,b=pts;const d0=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1,d1=Math.hypot(b[0].x-b[1].x,b[0].y-b[1].y)||1;const an0=Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x),an1=Math.atan2(b[1].y-b[0].y,b[1].x-b[0].x);const k=d1/d0;
+   if(tgt.classList.contains('sctx'))d.sz=Math.max(.025,Math.min(.25,g.sz*k));else d.z=Math.max(.4,Math.min(3,g.z*k));d.r=g.r+(an1-an0)*180/Math.PI}
+  apply(tgt,d)});
+ const end=e=>{if(!tgt||!P.has(e.pointerId))return;P.delete(e.pointerId);if(P.size===1)start();if(P.size)return;const n=tgt;tgt=null;g=null;
+  if(moved<8&&Date.now()-t0<500){if(n.classList.contains('sctx')){S.sel=+n.dataset.ti;editTxt(+n.dataset.ti)}else stkMenu(+n.dataset.si)}};
+ box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end)}
+const scd=()=>{SCR.draw()};
 ACT.scbg=el=>{const S=SCR.S;S.bg=+el.dataset.i;S.art=null;S.src=null;scd()};
 ACT.scart=el=>{SCR.S.art=+el.dataset.i;SCR.S.src=null;scd()};
 ACT.scphoto=()=>{const f=$('#galIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file||!SCR)return;if(file.type.startsWith('video/')){const v=await vidMake(file,15);if(!v||!SCR)return;const S=SCR.S;S.src=v.poster;S.vblob=v.blob;S.vdur=v.dur;S.art=null;S.fi=0;S.step='edit';scd();return}try{const x=await scaleImg(await rdURL(file),900);if(x&&SCR){const S=SCR.S;S.vblob=null;S.src=x;S.art=null;S.vblob=null;S.step='edit';scd()}}catch(e){toast("Couldn't read that photo")}};f.click()};
 ACT.sccam=()=>{const f=$('#camIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file||!SCR)return;try{const x=await scaleImg(await rdURL(file),900);if(x){const S=SCR.S;S.vblob=null;S.src=x;S.art=null;S.step='edit';scd()}}catch(e){toast("Couldn't read that photo")}};f.click()};
-ACT.sctextm=()=>{SCR.S.step='edit';scd();const t=$('#sctext',SCR.el);t&&t.focus()};
+ACT.sctextm=()=>{SCR.S.step='edit';scd();addTxt()};
 ACT.scback=()=>{const S=SCR.S;S.vblob=null;if(S.src||S.art!=null){S.src=null;S.art=null;S.step='pick';S.fi=0;scd()}else{S.step='pick';scd()}};
-ACT.scfocus=()=>{const t=$('#sctext',SCR.el);t&&t.focus()};
+ACT.scfocus=()=>addTxt();
 ACT.scfil=()=>{const S=SCR.S;S.fi=(S.fi+1)%FIL.length;scd();toast(FIL[S.fi][0])};
-ACT.sccol=()=>{const C=['#ffffff','#000000','#ffd54a','#ff5a7a','#7be0ff'],S=SCR.S;S.col=C[(C.indexOf(S.col)+1)%C.length];scd()};
+ACT.sccol=()=>{const C=['#ffffff','#000000','#ffd54a','#ff5a7a','#7be0ff'],S=SCR.S;S.col=C[(C.indexOf(S.col)+1)%C.length];const t=S.txts[S.sel>=0?S.sel:S.txts.length-1];if(t)t.c=S.col;scd()};
 ACT.scmusx=()=>{const S=SCR.S;S.stk=S.stk.filter(x=>x.k!=='music');scd();previewAudio(null)};
 ACT.scmusic=()=>{const tr=['Golden Hour · JVKE','Levitating · Dua Lipa','Sunflower · Post Malone','Lofi Dreams · Chillhop','Midnight City · M83'];sheet(()=>`<div class="sh-t">Music</div>${tr.map(t=>`<button class="li" data-a="scmus" data-n="${esc(t)}">${ic('music',0,22)}<div class="gr">${esc(t)}</div></button>`).join('')}`)};
 ACT.scstkm=()=>{sheet(()=>`<div class="sh-t">Stickers</div>${[['poll','poll','Poll'],['loc','pin','Location'],['q','q','Question']].map(([k,i,l])=>`<button class="li" data-a="scstk" data-k="${k}">${ic(i,0,22)}<div class="gr">${l}</div></button>`).join('')}`)};
-ACT.scstk=async el=>{const S=SCR.S,k=el.dataset.k;closeSheets();const i=S.stk.findIndex(s=>s.k===k);if(i>-1)S.stk.splice(i,1);S.text=($('#sctext',SCR.el)||{value:S.text}).value;let r;
+ACT.scstk=async el=>{const S=SCR.S,k=el.dataset.k;closeSheets();const i=S.stk.findIndex(s=>s.k===k);if(i>-1)S.stk.splice(i,1);let r;
  if(k==='poll'){r=await ask('Poll',[{ph:'Ask a question…',max:60},{ph:'Option A',max:20},{ph:'Option B',max:20}],'Add');if(r&&r[0])S.stk.push({k,q:r[0],a:r[1]||'Yes',b:r[2]||'No',v:{}})}
  else if(k==='loc'){r=await ask('Location',[{ph:'Add a location',max:40}],'Add');if(r&&r[0])S.stk.push({k,name:r[0]})}
  else{r=await ask('Question',[{ph:'Ask me anything',max:60}],'Add');if(r&&r[0])S.stk.push({k,text:r[0]})}
  SCR&&SCR.draw()};
 ACT.scmus=el=>{const S=SCR.S;S.stk=S.stk.filter(x=>x.k!=='music');S.stk.push({k:'music',name:el.dataset.n});if(S.step==='pick')S.step='edit';closeSheets();scd();previewAudio('m:'+el.dataset.n)};
 const bakeImg=(src,f)=>new Promise(r=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1080/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext('2d');x.filter=f;x.drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.72))};i.onerror=()=>r(src);i.src=src});
-ACT.scgo=async el=>{const S=SCR.S,m=me();S.aud=el.dataset.v==='cf'?'cf':'all';S.text=($('#sctext',SCR.el)||{value:S.text}).value;if(S.art==null&&!S.src&&!S.text&&!S.stk.length)return toast('Add text, a photo or a sticker first');
+ACT.scgo=async el=>{const S=SCR.S,m=me();S.aud=el.dataset.v==='cf'?'cf':'all';if(S.art==null&&!S.src&&!S.text&&!S.txts.length&&!S.stk.length)return toast('Add text, a photo or a sticker first');
  let src=S.src,vid=null;if(S.vblob&&S.src){vid=await vidUpload(S.vblob);if(!vid)return}else if(src&&S.fi)src=await bakeImg(src,FIL[S.fi][1]);if(!SCR)return;
- DB.stories.push({id:rid(),uid:m.id,ts:Date.now(),bg:BGS[S.bg],art:S.art,src,vid:vid||undefined,dur:vid?S.vdur:undefined,text:S.text,sz:S.sz,col:S.col,stk:S.stk,aud:S.aud,likes:[]});save();SCR.close();toast('Shared to '+(S.aud==='cf'?'Close Friends':'your story'));renderNav();if(RENDERED.home)renderHome(false,true);if(RENDERED.profile)renderProfile();
+ DB.stories.push({id:rid(),uid:m.id,ts:Date.now(),bg:BGS[S.bg],art:S.art,src,vid:vid||undefined,dur:vid?S.vdur:undefined,text:S.text,sz:S.sz,col:S.col,txts:S.txts.map(t=>({t:t.t,x:+t.x.toFixed(1),y:+t.y.toFixed(1),sz:+t.sz.toFixed(4),r:Math.round(t.r||0),c:t.c})),stk:S.stk,aud:S.aud,likes:[]});save();SCR.close();toast('Shared to '+(S.aud==='cf'?'Close Friends':'your story'));renderNav();if(RENDERED.home)renderHome(false,true);if(RENDERED.profile)renderProfile();
  const lim=S.aud==='cf'?DB.users.filter(u=>u.bot&&m.closeFriends.includes(u.id)):DB.users.filter(u=>u.bot);later(()=>{const b=lim[rnd(lim.length)];b&&DB.session===m.id&&addNotif(m.id,{type:'story',from:b.id})},6000)};
 ACT.ownstory=el=>{const m=me();if(activeStories(m.id).length)openStories(storyOrder(),m.id);else openStoryCreator()};
 ACT.newstory=(el,e)=>{e.stopPropagation();openStoryCreator()};
@@ -729,7 +751,15 @@ function searchBody(){const m=me(),q=SEARCHQ.trim().toLowerCase();
 function renderSearch(){const v=$('#v-search'),q=SEARCHQ;
  v.innerHTML=`<div class="hbar" style="padding:0 12px 0 0;gap:6px"><div class="srch" style="flex:1;margin:0 0 0 12px">${ic('search',0,18)}<input id="sq" data-input="sq" data-enter="sqgo" placeholder="${T('explore')}" value="${esc(q)}" autocomplete="off" aria-label="Search"><button id="sqx" class="${q?'':'hide'}" data-a="sqclear" aria-label="Clear">${ic('x',0,16)}</button></div><button id="sqc" class="${SF||q?'':'hide'}" data-a="sqcancel" style="font-weight:600">Cancel</button></div><div class="scr" id="sr">${searchBody()}</div>`}
 const updSearch=()=>{const b=$('#sr');if(!b)return;b.innerHTML=searchBody();$('#sqx').classList.toggle('hide',!SEARCHQ);$('#sqc').classList.toggle('hide',!(SF||SEARCHQ))};
-ACT_IN.sq=el=>{SEARCHQ=el.value;updSearch()};
+let SQT=0;
+async function remoteUsers(term){
+ if(term.length<2||!synOK()||!/^[a-z0-9._ ]+$/i.test(term))return;
+ const t=encodeURIComponent('*'+term.replace(/[*%]/g,'')+'*');
+ const r=await sbRaw('/rest/v1/docs?select=id,data&coll=eq.profile&deleted=eq.false&or=(data-%3E%3Eun.ilike.'+t+',data-%3E%3Ename.ilike.'+t+')&limit=15').catch(()=>null);
+ if(!r||!r.ok||!r.j)return;let add=0;
+ r.j.forEach(x=>{if(!x.data||(x.data.ae&&isSynAe(x.data.ae)))return;if(!U(x.id)){DB.users.push(userFromDoc(x.id,x.data));add++}});
+ if(add){save();if(SEARCHQ.trim().toLowerCase().replace(/^#/,'')===term)updSearch()}}
+ACT_IN.sq=el=>{SEARCHQ=el.value;updSearch();clearTimeout(SQT);const t=SEARCHQ.trim().toLowerCase();if(t&&t[0]!=='#')SQT=setTimeout(()=>remoteUsers(t),400)};
 document.addEventListener('focusin',e=>{if(e.target.id==='sq'){SF=true;updSearch()}});
 ACT.sqclear=()=>{SEARCHQ='';$('#sq').value='';$('#sq').focus();updSearch()};
 ACT.sqcancel=()=>{SEARCHQ='';SF=false;$('#sq').value='';$('#sq').blur();updSearch()};
