@@ -129,6 +129,7 @@ async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new Text
 const BOT_C=['Love this 😍','Wow, stunning shot!','This is so good 🔥','Goals 🙌','Where was this taken?','Amazing colors!','Obsessed with this ✨','Need to go here asap','Pure vibes 💯','Beautiful 🤍'];
 const BOT_R=['Haha love that 😄','Totally! Tell me more','That\'s awesome 🔥','Let\'s catch up soon!','Ahh yes 🙌','Sending good vibes ✨','Ok noted 👍','Wow, really? 😮'];
 function purgeDemo(){
+ if(DB.yt){DB.yt={on:false,key:'',ts:0,items:[],likes:[],saves:[],reps:[]}}
  const bots=new Set(DB.users.filter(u=>u.bot||/^b\d+$/.test(u.id)).map(u=>u.id));
  if(bots.size){
   DB.users=DB.users.filter(u=>!bots.has(u.id));
@@ -1367,7 +1368,7 @@ SP.mlock=()=>{const c=lkCfg();const opt=(k,l)=>`<button class="li" data-a="lkmod
 ACT.lkmode=el=>{const c=lkCfg(),k=el.dataset.k;if(k!=='off'&&!c.pin&&!c.bio)return toast('First set a PIN or fingerprint');c.mode=k;if(k==='off')LK.locked=false;save();refreshTop()};
 
 /* ===== YouTube Shorts (single switch: set YT_FEATURE=false to remove everything) ===== */
-const YT_FEATURE=true;
+const YT_FEATURE=false;
 function ytc(){DB.yt=DB.yt||{on:false,key:'',ts:0,items:[],likes:[],saves:[],reps:[]};return DB.yt}
 function ytOn(){return YT_FEATURE&&RTAB==='reels'&&ytc().on&&ytc().key&&ytc().items.length>0}
 function ytReelHTML(v){const y=ytc(),lk=y.likes.includes(v.id),sv=y.saves.includes(v.id),rp=y.reps.includes(v.id);
@@ -1431,7 +1432,7 @@ function rFocus(){if(!RFOC)return;const k=RFOC,sec=document.querySelector(k[0]==
 ACT.rgo=el=>{const k=el.dataset.k;RFOC=k;if(k[0]==='y'){const y=ytc(),id=k.slice(2);if(!y.items.some(v=>v.id===id)){const v=(y.smeta||{})[id]||(YSQ.items||[]).find(x=>x.id===id);if(v)y.items.push(v)}}RTAB='reels';PG.length&&closeAllPages();go('reels');[150,450,900,1600].forEach(t=>setTimeout(rFocus,t))};
 const YSQ={q:'',items:[]};
 function ytHits(term){const y=ytc();if(!YT_FEATURE||!y.key)return [];const t=term.toLowerCase();const a=y.items.filter(v=>((v.t||'')+' '+(v.c||'')).toLowerCase().includes(t));const b=YSQ.q===t?YSQ.items:[];const seen=new Set(),o=[];a.concat(b).forEach(v=>{if(!seen.has(v.id)){seen.add(v.id);o.push(v)}});return o.slice(0,24)}
-function ytSaved(){const y=ytc();return y.saves.map(id=>(y.smeta||{})[id]||y.items.find(v=>v.id===id)).filter(Boolean)}
+function ytSaved(){if(!YT_FEATURE)return [];const y=ytc();return y.saves.map(id=>(y.smeta||{})[id]||y.items.find(v=>v.id===id)).filter(Boolean)}
 function ytGrid(L){return L.length?`<div class="grid sq">${L.map(v=>`<div class="tile" data-a="rgo" data-k="y:${v.id}"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy"><span class="bd">${ic('play',0,20)}</span></div>`).join('')}</div>`:''}
 async function ytSearch(q){const y=ytc(),t=q.trim().toLowerCase();if(!YT_FEATURE||!y.on||!y.key||t.length<2||YSQ.q===t)return;YSQ.q=t;YSQ.items=[];
  try{const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoDuration=short&videoEmbeddable=true&maxResults=12&q='+encodeURIComponent(t+' #shorts')+'&key='+encodeURIComponent(y.key));const j=await r.json();if(j.error)return;
