@@ -299,7 +299,7 @@ ACT.dms=()=>openDMs();
 /* ---- posts ---- */
 function mediaHTML(p){const ms=p.media;let inner;
  if(ms.length>1)inner=`<div class="car">${ms.map(m=>`<div><img src="${mSrc(m)}" style="filter:${fstyle(m.filter)}" alt="" draggable="false"></div>`).join('')}</div><div class="cnt">1/${ms.length}</div><button class="arw l" data-a="cprev" aria-label="Previous" style="visibility:hidden">${ic('back',0,16,2.6)}</button><button class="arw r" data-a="cnext" aria-label="Next">${ic('chev',0,16,2.6)}</button>`;
- else inner=`<img src="${mSrc(ms[0])}" style="filter:${fstyle(ms[0].filter)}" alt="" draggable="false">`;
+ else inner=ms[0].vid?`<video class="pv" src="${ms[0].vid}" poster="${mSrc(ms[0])}" playsinline muted loop preload="none" style="filter:${fstyle(ms[0].filter)}"></video><span class="pvb">${ic('play',1,26)}</span>`:`<img src="${mSrc(ms[0])}" style="filter:${fstyle(ms[0].filter)}" alt="" draggable="false">`;
  const sens=p.sens&&me().s.sensitive!=='more'&&!SENS_OK.has(p.id)?`<div class="sens-o">${ic('eyeoff',0,30)}<b>Sensitive content</b><small>This photo may contain sensitive content.</small><button class="btn sm sec" data-a="sens" data-id="${p.id}">See photo</button></div>`:'';
  return `<div class="media" data-id="${p.id}">${inner}${sens}</div>`}
 function likesHTML(p){const m=me();const n=(p.base||0)+p.likes.length;if(p.hideLikes||m.s.hideCounts)return `<span class="lc">${p.likes.includes(m.id)?'Liked by you and others':'Liked by others'}</span>`;
@@ -441,7 +441,7 @@ document.addEventListener('click',e=>{
  const box=e.target.closest('.media');
  if(box&&!e.target.closest('.sens-o')){if(box.dataset.id!=='prev')tapGesture(box,()=>likeBurst(box));return}
  const reel=e.target.closest('.reel');
- if(reel){if(reel._hold)return;tapGesture(reel,()=>likeBurst(reel),()=>{const ps=reel.classList.toggle('paused');reel.classList.remove('hidei');clearTimeout(reel._hi);if(ps)reel._hi=setTimeout(()=>reel.classList.add('hidei'),2000);if(reel.dataset.yt)ytCmd(reel,ps?'pauseVideo':'playVideo');syncAudio()});return}
+ if(reel){if(reel._hold)return;tapGesture(reel,()=>likeBurst(reel),()=>{const ps=reel.classList.toggle('paused');reel.classList.remove('hidei');clearTimeout(reel._hi);if(ps)reel._hi=setTimeout(()=>reel.classList.add('hidei'),2000);if(reel.dataset.yt)ytCmd(reel,ps?'pauseVideo':'playVideo');vidSyncAll();syncAudio()});return}
  const b=e.target.closest('.bub[data-mid]');
  if(b){if(b._lp)return;tapGesture(b,()=>reactMsg(b.dataset.mid,'❤️'))}});
 document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('[data-enter]');if(el&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ACT[el.dataset.enter](el,e)}});
@@ -466,16 +466,16 @@ function openStories(uids,startUid,opt={}){if(ST)return;const m=me();
  const seen=DB.seen[m.id]=DB.seen[m.id]||[];
  const first=()=>{const k=groups[gi].items.findIndex(s=>!seen.includes(s.id));ii=k<0?0:k};first();
  const el=document.createElement('div');el.className='sv';$('#layer').append(el);
- let elapsed=0,last=performance.now(),raf=0,hold=false,focus=false,closed=false;const DUR=5000;
+ let elapsed=0,last=performance.now(),raf=0,hold=false,focus=false,closed=false;let DUR=5000;
  const paused=()=>hold||focus||document.hidden||!!$('.sw:not(.out)')||!!$('.md');
  const likeBtn=(it)=>{const l=(it.likes||[]).includes(m.id);return `<button class="${l?'liked':''}" data-a="svlike" aria-label="Like">${ic('heart',l,28)}</button>`};
  function draw(){const g=groups[gi],it=g.items[ii],u=U(g.uid);if(!g.hl&&!seen.includes(it.id)){seen.push(it.id);save()}
   const own=g.uid===m.id;
-  el.innerHTML=`<div class="bars">${g.items.map((_,i)=>`<i><b style="width:${i<ii?100:0}%"></b></i>`).join('')}</div><div class="hd">${av(u,34)}<b>${esc(u.username)}</b><small>${it.ts?ago(it.ts,1):''}</small>${it.aud==='cf'?'<span style="background:#1ad65c;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700">Close Friends</span>':''}<span class="x"><button data-a="svmore" aria-label="More">${ic('more',0,24)}</button><button data-a="svclose" aria-label="Close">${ic('x',0,26)}</button></span></div><div class="svm">${bgHTML(it)}${it.text?`<div class="tx" style="color:${it.col||'#fff'};font-size:${it.sz||28}px">${esc(it.text)}</div>`:''}<div class="stkw" style="display:contents">${stkHTML(it,m)}</div></div>
+  el.innerHTML=`<div class="bars">${g.items.map((_,i)=>`<i><b style="width:${i<ii?100:0}%"></b></i>`).join('')}</div><div class="hd">${av(u,34)}<b>${esc(u.username)}</b><small>${it.ts?ago(it.ts,1):''}</small>${it.aud==='cf'?'<span style="background:#1ad65c;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700">Close Friends</span>':''}<span class="x"><button data-a="svmore" aria-label="More">${ic('more',0,24)}</button><button data-a="svclose" aria-label="Close">${ic('x',0,26)}</button></span></div><div class="svm">${bgHTML(it)}${it.vid?`<video class="svv" src="${it.vid}" poster="${it.src||''}" autoplay playsinline loop></video>`:''}${it.text?`<div class="tx" style="color:${it.col||'#fff'};font-size:${it.sz||28}px">${esc(it.text)}</div>`:''}<div class="stkw" style="display:contents">${stkHTML(it,m)}</div></div>
   <div class="bt">${own?`<div style="display:flex;justify-content:space-between;align-items:center"><button data-a="svseen" style="display:flex;gap:6px;align-items:center">${ic('eye',0,20)} ${seenCount(it)} viewers</button><button data-a="svdel" aria-label="Delete story">${ic('trash',0,22)}</button></div>`:`<div class="emo">${['❤️','🙌','🔥','😢','😮','😂'].map(e=>`<button data-a="svemo" data-e="${e}">${e}</button>`).join('')}</div><div class="rep"><input id="svin" placeholder="Reply to ${esc(u.username)}…" maxlength="200" data-enter="svreply" autocomplete="off"><span id="svlk">${likeBtn(it)}</span><button data-a="svshare" aria-label="Share">${ic('sendp',0,26)}</button></div>`}</div>`;
-  elapsed=0;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);syncAudio()}
+  elapsed=0;DUR=it.vid?Math.max(2000,(it.dur||15)*1000):5000;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);syncAudio()}
  function upd(){const it=groups[gi].items[ii];const w=$('.stkw',el);if(w)w.innerHTML=stkHTML(it,m);const l=$('#svlk',el);if(l)l.innerHTML=likeBtn(it)}
- function loop(now){if(closed)return;if(!paused())elapsed+=now-last;last=now;const b=$('.bars i:nth-child('+(ii+1)+') b',el);const pc=Math.min(1,elapsed/DUR);if(b)b.style.width=pc*100+'%';if(pc>=1){next();return}raf=requestAnimationFrame(loop)}
+ function loop(now){if(closed)return;if(!paused())elapsed+=now-last;last=now;{const v=el.querySelector('video.svv');if(v){if(paused())v.pause();else if(v.paused)v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}}const b=$('.bars i:nth-child('+(ii+1)+') b',el);const pc=Math.min(1,elapsed/DUR);if(b)b.style.width=pc*100+'%';if(pc>=1){next();return}raf=requestAnimationFrame(loop)}
  function next(){const g=groups[gi];if(ii<g.items.length-1){ii++;draw()}else if(gi<groups.length-1){gi++;first();draw()}else close()}
  function prev(){if(ii>0){ii--;draw()}else if(gi>0){gi--;ii=0;draw()}else{elapsed=0;last=performance.now()}}
  function close(silent){if(closed)return;closed=true;cancelAnimationFrame(raf);document.removeEventListener('keydown',onKey);const a=document.activeElement;if(a&&el.contains(a))a.blur();el.style.transition='opacity .2s';el.style.opacity=0;setTimeout(()=>el.remove(),200);if(ST&&ST.el===el)ST=null;syncAudio();if(!silent){refreshAll();inboxUpd()}}
@@ -531,10 +531,10 @@ ACT.scclose=()=>SCR&&SCR.close();
 const scd=()=>{SCR.S.text=($('#sctext',SCR.el)||{value:SCR.S.text}).value;SCR.draw()};
 ACT.scbg=el=>{const S=SCR.S;S.bg=+el.dataset.i;S.art=null;S.src=null;scd()};
 ACT.scart=el=>{SCR.S.art=+el.dataset.i;SCR.S.src=null;scd()};
-ACT.scphoto=()=>pickImages(false,900,([x])=>{const S=SCR.S;S.src=x;S.art=null;S.step='edit';scd()});
-ACT.sccam=()=>{const f=$('#camIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file||!SCR)return;try{const x=await scaleImg(await rdURL(file),900);if(x){const S=SCR.S;S.src=x;S.art=null;S.step='edit';scd()}}catch(e){toast("Couldn't read that photo")}};f.click()};
+ACT.scphoto=()=>{const f=$('#galIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file||!SCR)return;if(file.type.startsWith('video/')){const v=await vidMake(file,15);if(!v||!SCR)return;const S=SCR.S;S.src=v.poster;S.vblob=v.blob;S.vdur=v.dur;S.art=null;S.fi=0;S.step='edit';scd();return}try{const x=await scaleImg(await rdURL(file),900);if(x&&SCR){const S=SCR.S;S.vblob=null;S.src=x;S.art=null;S.vblob=null;S.step='edit';scd()}}catch(e){toast("Couldn't read that photo")}};f.click()};
+ACT.sccam=()=>{const f=$('#camIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file||!SCR)return;try{const x=await scaleImg(await rdURL(file),900);if(x){const S=SCR.S;S.vblob=null;S.src=x;S.art=null;S.step='edit';scd()}}catch(e){toast("Couldn't read that photo")}};f.click()};
 ACT.sctextm=()=>{SCR.S.step='edit';scd();const t=$('#sctext',SCR.el);t&&t.focus()};
-ACT.scback=()=>{const S=SCR.S;if(S.src||S.art!=null){S.src=null;S.art=null;S.step='pick';S.fi=0;scd()}else{S.step='pick';scd()}};
+ACT.scback=()=>{const S=SCR.S;S.vblob=null;if(S.src||S.art!=null){S.src=null;S.art=null;S.step='pick';S.fi=0;scd()}else{S.step='pick';scd()}};
 ACT.scfocus=()=>{const t=$('#sctext',SCR.el);t&&t.focus()};
 ACT.scfil=()=>{const S=SCR.S;S.fi=(S.fi+1)%FIL.length;scd();toast(FIL[S.fi][0])};
 ACT.sccol=()=>{const C=['#ffffff','#000000','#ffd54a','#ff5a7a','#7be0ff'],S=SCR.S;S.col=C[(C.indexOf(S.col)+1)%C.length];scd()};
@@ -549,8 +549,8 @@ ACT.scstk=async el=>{const S=SCR.S,k=el.dataset.k;closeSheets();const i=S.stk.fi
 ACT.scmus=el=>{const S=SCR.S;S.stk=S.stk.filter(x=>x.k!=='music');S.stk.push({k:'music',name:el.dataset.n});if(S.step==='pick')S.step='edit';closeSheets();scd();previewAudio('m:'+el.dataset.n)};
 const bakeImg=(src,f)=>new Promise(r=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1080/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext('2d');x.filter=f;x.drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.72))};i.onerror=()=>r(src);i.src=src});
 ACT.scgo=async el=>{const S=SCR.S,m=me();S.aud=el.dataset.v==='cf'?'cf':'all';S.text=($('#sctext',SCR.el)||{value:S.text}).value;if(S.art==null&&!S.src&&!S.text&&!S.stk.length)return toast('Add text, a photo or a sticker first');
- let src=S.src;if(src&&S.fi)src=await bakeImg(src,FIL[S.fi][1]);if(!SCR)return;
- DB.stories.push({id:rid(),uid:m.id,ts:Date.now(),bg:BGS[S.bg],art:S.art,src,text:S.text,sz:S.sz,col:S.col,stk:S.stk,aud:S.aud,likes:[]});save();SCR.close();toast('Shared to '+(S.aud==='cf'?'Close Friends':'your story'));renderNav();if(RENDERED.home)renderHome(false,true);if(RENDERED.profile)renderProfile();
+ let src=S.src,vid=null;if(S.vblob&&S.src){vid=await vidUpload(S.vblob);if(!vid)return}else if(src&&S.fi)src=await bakeImg(src,FIL[S.fi][1]);if(!SCR)return;
+ DB.stories.push({id:rid(),uid:m.id,ts:Date.now(),bg:BGS[S.bg],art:S.art,src,vid:vid||undefined,dur:vid?S.vdur:undefined,text:S.text,sz:S.sz,col:S.col,stk:S.stk,aud:S.aud,likes:[]});save();SCR.close();toast('Shared to '+(S.aud==='cf'?'Close Friends':'your story'));renderNav();if(RENDERED.home)renderHome(false,true);if(RENDERED.profile)renderProfile();
  const lim=S.aud==='cf'?DB.users.filter(u=>u.bot&&m.closeFriends.includes(u.id)):DB.users.filter(u=>u.bot);later(()=>{const b=lim[rnd(lim.length)];b&&DB.session===m.id&&addNotif(m.id,{type:'story',from:b.id})},6000)};
 ACT.ownstory=el=>{const m=me();if(activeStories(m.id).length)openStories(storyOrder(),m.id);else openStoryCreator()};
 ACT.newstory=(el,e)=>{e.stopPropagation();openStoryCreator()};
@@ -738,8 +738,8 @@ function wantedTrack(){
  if($('.sw:not(.out)')||$('.md'))return null;
  if(ST){const c=ST.cur(),s=(c.it.stk||[]).find(x=>x.k==='music');return s?'m:'+s.name:null}
  if(TAB!=='reels'||PG.length)return null;
- const r=$('#v-reels .reel.act:not(.paused)');return r?(r.dataset.yt?null:'r:'+r.dataset.id+':'+((Pst(r.dataset.id)||{}).audio||'')):null}
-function syncAudio(){if(!DB||!me()){AUD.stop();return}
+ const r=$('#v-reels .reel.act:not(.paused)');return r?((r.dataset.yt||r.dataset.vid)?null:'r:'+r.dataset.id+':'+((Pst(r.dataset.id)||{}).audio||'')):null}
+function syncAudio(){if(!DB||!me()){AUD.stop();return}vidSyncAll();
  const v=$('#v-reels');if(v)v.classList.toggle('hold',!(TAB==='reels'&&!PG.length&&!document.hidden&&!ST&&!$('.sw:not(.out)')&&!$('.md')));
  const k=wantedTrack();if(k)AUD.play(k);else AUD.stop()}
 function previewAudio(key){PREV=key;clearTimeout(prevT);prevT=setTimeout(()=>{PREV=null;syncAudio()},2500);syncAudio()}
@@ -747,13 +747,13 @@ new MutationObserver(()=>syncAudio()).observe($('#layer'),{childList:true});
 
 function reelHTML(p){const u=U(p.uid),m=me(),liked=p.likes.includes(m.id),sv=m.saved.includes(p.id),nc=visComments(p).length,fol=m.following.includes(u.id);
  const cap=esc(p.caption||'').replace(/#(\w+)/g,'<span class="tag" style="color:#fff;font-weight:600" data-a="tag" data-q="$1">#$1</span>');
- return `<section class="reel" data-pid="${p.id}" data-id="${p.id}"><div class="rv" style="background-image:url(${mSrc(p.media[0])});filter:${fstyle(p.media[0].filter)}"></div><div class="pausei">${ic('play',0,30)}</div><div class="fastb">2x ▶▶</div>
+ return `<section class="reel" data-pid="${p.id}" data-id="${p.id}"${p.media[0].vid?` data-vid="${p.media[0].vid}"`:''}><div class="rv" style="background-image:url(${mSrc(p.media[0])});filter:${fstyle(p.media[0].filter)}"></div><div class="pausei">${ic('play',0,30)}</div><div class="fastb">2x ▶▶</div>
  <div class="rside"><button class="lk ${liked?'liked':''}" data-a="like" data-id="${p.id}" aria-label="Like">${ic('heart',liked,30)}<span>${p.hideLikes||m.s.hideCounts?'Like':fmt((p.base||0)+p.likes.length)}</span></button><button data-a="comments" data-id="${p.id}" aria-label="Comments">${ic('comment',0,30)}<span class="rcc">${p.noComments?'Off':nc}</span></button><button class="rpb ${(p.reposts||[]).includes(m.id)?'on':''}" data-a="repost" data-id="${p.id}" aria-label="Repost">${ic('repost',0,30)}<span class="rpc">${(p.reposts||[]).length}</span></button><button data-a="share" data-id="${p.id}" aria-label="Share">${ic('sendp',0,28)}<span>Share</span></button><button class="svb" data-a="save" data-id="${p.id}" aria-label="Save">${ic('bookmark',sv,28)}<span>Save</span></button><button data-a="more" data-id="${p.id}" aria-label="More">${ic('more',0,24)}</button><div class="disc" style="background-image:url(${avSrc(u)})"></div></div>
  <div class="rbot"><div class="u"><span data-a="prof" data-u="${u.id}" style="cursor:pointer;display:flex">${av(u,34)}</span><span data-a="prof" data-u="${u.id}" style="cursor:pointer">${esc(u.username)}</span>${u.verified?VER:''}${u.id!==m.id&&!fol?`<button class="fb" data-a="rfollow" data-u="${u.id}">Follow</button>`:''}</div><div class="cp">${cap}</div><div class="au">${ic('music',0,14)} <span>${esc(p.audio||'Original audio')}</span></div></div><div class="rprog"></div></section>`}
 let RO,RTAB='reels';
 function renderReels(){const m=me();const oldTop=($('#rs')||{}).scrollTop||0;const rs=DB.posts.filter(p=>p.type==='reel'&&U(p.uid)&&!U(p.uid).bot&&!m.blocked.includes(p.uid)&&!m.muted.includes(p.uid)&&!m.hidden.includes(p.id)&&(RTAB!=='friends'||(p.uid!==m.id&&(m.following.includes(p.uid)||(p.reposts||[]).some(i=>m.following.includes(i)))))).sort((a,b)=>b.ts-a.ts);const mixed=ytMix(rs);const sig=RTAB+'|'+RSES[RTAB].order.join(',');if($('#rs')&&sig===RSIG)return;RSIG=sig;
  $('#v-reels').innerHTML=`<div class="rt"><button data-a="tab" data-t="create" aria-label="Create">${ic('plus',0,28)}</button><div class="rtabs"><span class="${RTAB==='reels'?'on':''}" data-a="rtab" data-k="reels">Reels</span><span class="${RTAB==='friends'?'on':''}" data-a="rtab" data-k="friends">Friends</span></div><button data-a="rmute" id="rmute" aria-label="Mute">${ic(RMUTE?'mute':'vol',0,24)}</button></div><div class="rs" id="rs">${mixed?mixed:`<div class="empty" style="margin:auto"><h3>${RTAB==='friends'?'No reels from friends yet':'No reels yet'}</h3>${RTAB==='friends'?'Reels from people you follow appear here.':'Create one from the + button, or turn on YouTube Shorts in Settings.'}</div>`}</div>`;
- ytLoad();if(RO)RO.disconnect();RO=new IntersectionObserver(es=>{es.forEach(e=>{e.target.classList.toggle('act',e.isIntersecting&&e.intersectionRatio>.6);if(e.target.dataset.yt)ytSync(e.target);rSeenT(e.target);if(!e.isIntersecting)e.target.classList.remove('paused')});syncAudio()},{root:$('#rs'),threshold:[0,.6,1]});$$('.reel').forEach(r=>RO.observe(r));const rsc=$('#rs');if(rsc&&oldTop)rsc.scrollTop=oldTop;syncAudio()}
+ ytLoad();if(RO)RO.disconnect();RO=new IntersectionObserver(es=>{es.forEach(e=>{e.target.classList.toggle('act',e.isIntersecting&&e.intersectionRatio>.6);if(e.target.dataset.vid)vidReel(e.target);if(e.target.dataset.yt)ytSync(e.target);rSeenT(e.target);if(!e.isIntersecting)e.target.classList.remove('paused')});syncAudio()},{root:$('#rs'),threshold:[0,.6,1]});$$('.reel').forEach(r=>RO.observe(r));const rsc=$('#rs');if(rsc&&oldTop)rsc.scrollTop=oldTop;syncAudio()}
 ACT.rtab=el=>{RTAB=el.dataset.k;renderReels()};
 ACT.rmute=()=>{if(!AUD.supported){toast("Sound isn't supported in this browser");return}RMUTE=!RMUTE;DB.rmute=RMUTE;save();AUD.unlock();if(typeof ytMuteAll==='function')ytMuteAll();$$('#rmute').forEach(b=>b.innerHTML=ic(RMUTE?'mute':'vol',0,24));syncAudio();toast(RMUTE?'Sound off':'Sound on')};
 ACT.svmus=()=>ACT.rmute();
@@ -766,13 +766,13 @@ function openCreate(){sheet(()=>`<div class="sh-t">Create</div>${[['post','plus'
 ACT.cnew=el=>{const k=el.dataset.k;closeSheets();if(k==='story')openStoryCreator();else if(k==='live')toast('Live video is not available in this demo');else setTimeout(()=>openComposer(k==='reel'),150)};
 function openComposer(reel){const m=me();CR={media:[],caption:'',loc:'',tags:[],hideLikes:false,noComments:false,reel:!!reel,filter:'Normal'};
  sheet(()=>`<div style="display:flex;align-items:center;padding:6px 8px"><button data-a="closesheet" style="width:40px;height:40px;display:flex;align-items:center;justify-content:center">${ic('x',0,24)}</button><b style="flex:1;text-align:center">New ${reel?'reel':'post'}</b><button class="btn sm" data-a="cpub">Share</button></div>
- <div id="cPrev"></div><div style="padding:10px 16px;display:flex;gap:8px;align-items:center"><button class="btn sec sm" data-a="cfile">${ic('image',0,18)} Choose from device</button><small class="mutd">or pick a sample</small></div><div class="smp" id="cSamples"></div><div class="sec-t" style="font-size:14px;padding-bottom:0">Filters</div><div class="fts" id="cFilters"></div>
+ <div id="cPrev"></div><div style="padding:10px 16px;display:flex;gap:8px;align-items:center"><button class="btn sec sm" data-a="cfile">${ic('image',0,18)} Photos</button><button class="btn sec sm" data-a="cvid">${ic('video',0,18)} Video</button><small class="mutd">or pick a sample</small></div><div class="smp" id="cSamples"></div><div class="sec-t" style="font-size:14px;padding-bottom:0">Filters</div><div class="fts" id="cFilters"></div>
  <div style="padding:6px 16px;display:flex;flex-direction:column;gap:10px"><textarea id="ccap" data-input="ccap" rows="3" maxlength="800" placeholder="Write a caption… use #hashtags and @mentions"></textarea><div style="display:flex;gap:8px;align-items:center">${ic('pin',0,20)}<input id="cloc" data-input="cloc" placeholder="Add location" maxlength="50"></div></div>
  <div class="sec-t" style="font-size:14px;padding-bottom:0">Tag people</div><div class="chips" id="cTags">${m.following.map(U).filter(Boolean).map(u=>`<button class="chip" data-a="ctag" data-u="${u.id}">@${esc(u.username)}</button>`).join('')}</div>
  ${[['reel','Share as Reel','Appears in Reels and your feed'],['hideLikes','Hide like count on this post',''],['noComments','Turn off commenting','']].map(([k,l,s])=>`<div class="sr" data-a="ctg" data-k="${k}"><div class="gr">${l}${s?`<small>${s}</small>`:''}</div><span class="sw2 ${CR[k]?'on':''}"></span></div>`).join('')}`,'full');
  updCreate()}
 function updCreate(){const pv=$('#cPrev');if(!pv||!CR)return;
- pv.innerHTML=CR.media.length?`<div class="cprev">${mediaHTML({id:'prev',media:CR.media.map(x=>Object.assign({},x,{filter:CR.filter}))})}</div>`:`<div style="aspect-ratio:4/3;background:var(--sec);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--mut)">${ic('image',0,44,1.4)}<span>Select photos to get started</span></div>`;
+ pv.innerHTML=CR.media.length?`<div class="cprev">${mediaHTML({id:'prev',media:CR.media.map(x=>Object.assign({},x,{filter:CR.filter},x.vprev?{vid:x.vprev}:{}))})}</div>`:`<div style="aspect-ratio:4/3;background:var(--sec);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--mut)">${ic('image',0,44,1.4)}<span>Select photos to get started</span></div>`;
  $('#cSamples').innerHTML=SAMPLES.map(a=>{const i=CR.media.findIndex(x=>x.art===a);return `<div class="${i>-1?'on':''}" data-a="csamp" data-i="${a}" data-n="${i+1}"><img src="${art(a)}" alt="Sample ${a}"></div>`}).join('');
  const base=CR.media[0]?mSrc(CR.media[0]):art(48);$('#cFilters').innerHTML=FILTERS.map(([n,f])=>`<div class="${CR.filter===n?'on':''}" data-a="cflt" data-n="${n}"><img src="${base}" style="filter:${f}" alt="">${n}</div>`).join('');
  $$('#cTags .chip').forEach(c=>c.classList.toggle('on',CR.tags.includes(c.dataset.u)))}
@@ -782,8 +782,8 @@ ACT.csamp=el=>{const a=+el.dataset.i,i=CR.media.findIndex(x=>x.art===a);i>-1?CR.
 ACT.cflt=el=>{CR.filter=el.dataset.n;updCreate()};
 ACT.ctag=el=>{const u=el.dataset.u,i=CR.tags.indexOf(u);i>-1?CR.tags.splice(i,1):CR.tags.push(u);updCreate()};
 ACT.ctg=el=>{const k=el.dataset.k;CR[k]=!CR[k];$('.sw2',el).classList.toggle('on',CR[k])};
-ACT.cpub=()=>{const m=me();if(!CR.media.length)return toast('Select at least one photo');
- const p={id:'u'+rid(),uid:m.id,type:CR.reel?'reel':'post',toFeed:CR.reel,media:CR.media.map(x=>Object.assign({},x,{filter:CR.filter})),caption:CR.caption.trim(),loc:CR.loc.trim(),audio:CR.reel?'Original audio · '+m.username:'',ts:Date.now(),likes:[],base:0,comments:[],hideLikes:CR.hideLikes,noComments:CR.noComments,tags:CR.tags};
+ACT.cpub=async()=>{const m=me();if(!CR.media.length)return toast('Select at least one photo or video');if(CR.media.some(x=>x.vblob)){if(!await vidPublishPrep(CR.media))return}
+ const p={id:'u'+rid(),uid:m.id,type:CR.reel?'reel':'post',toFeed:CR.reel,media:CR.media.map(x=>{const y=Object.assign({},x,{filter:CR.filter});delete y.vprev;delete y.vblob;return y}),caption:CR.caption.trim(),loc:CR.loc.trim(),audio:CR.reel?'Original audio · '+m.username:'',ts:Date.now(),likes:[],base:0,comments:[],hideLikes:CR.hideLikes,noComments:CR.noComments,tags:CR.tags};
  DB.posts.push(p);save();closeSheets();CR=null;closeAllPages();toast(p.type==='reel'?'Reel shared':'Post shared');
  if(RENDERED.reels)renderReels();RENDERED.profile&&renderProfile();go('home');renderHome(false);botEngage(p)};
 
@@ -1390,5 +1390,56 @@ ACT.ggo=()=>{if(!GNAME||!GMS.size)return;const m=me(),gid='g_'+rid();GRP()[gid]=
 function grpMembersHTML(o){const g=GRP()[o];if(!g)return '';const m=me();return `<div class="sec-t">${g.mem.length} members</div>`+g.mem.map(id=>{const u=U(id);if(!u)return '';return `<div class="row" ${id===m.id?'':`data-a="prof" data-u="${id}" style="cursor:pointer"`}>${av(u,44)}<div class="gr"><b>${esc(id===m.id?'You':u.name||u.username)}</b><small>@${esc(u.username)}${id===g.owner?' · Admin':''}</small></div></div>`}).join('')+`<div style="padding:12px 16px 4px"><button class="btn sec" style="width:100%;color:var(--red)" data-a="gleave" data-u="${o}">Leave group</button></div>`}
 ACT.gleave=async el=>{const o=el.dataset.u,g=GRP()[o];if(!g)return;if(!await confirmM('Leave this group?','You will stop receiving its messages.','Leave'))return;const m=me();
  sendMsg(o,{t:'sys',text:m.username+' left',left:m.id});g.gone=true;g.mem=g.mem.filter(z=>z!==m.id);g.ts=Date.now();save();synSoon(200);closeAllPages();inboxUpd()};
+
+/* ===== v15: video upload (compressed on the phone, stored in Supabase Storage) ===== */
+function vidProg(t,pc){let o=document.getElementById('vprog');if(t===null){o&&o.remove();return}if(!o){o=document.createElement('div');o.id='vprog';o.innerHTML='<div><b></b><div class="vbar"><i></i></div><small>Keep this screen open</small></div>';document.body.append(o)}o.querySelector('b').textContent=t;o.querySelector('i').style.width=Math.round((pc||0)*100)+'%'}
+function vidMeta(url){return new Promise((res,rej)=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;v.playsInline=true;v.onloadedmetadata=()=>res(v);v.onerror=()=>rej(new Error('meta'));v.src=url})}
+async function vidMake(file,maxSec){
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast("This phone can't compress videos");return null}
+ if(file.size>300*1024*1024){toast('That video is too large');return null}
+ const url=URL.createObjectURL(file);let v;try{v=await vidMeta(url)}catch(e){URL.revokeObjectURL(url);toast("Couldn't read that video");return null}
+ const full=v.duration||0;if(!isFinite(full)||full<=0){URL.revokeObjectURL(url);toast("Couldn't read that video");return null}
+ const dur=Math.min(full,maxSec);if(full>maxSec+.5)toast('Only the first '+maxSec+' seconds are used');
+ const k=Math.min(1,480/Math.min(v.videoWidth,v.videoHeight)),W=Math.max(2,Math.round(v.videoWidth*k/2)*2),H=Math.max(2,Math.round(v.videoHeight*k/2)*2);
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');
+ const vbr=Math.max(250e3,Math.min(700e3,Math.floor(4e6*8/dur)-64e3));
+ vidProg('Compressing video… 0%',0);
+ try{
+  v.muted=false;v.volume=1;v.currentTime=0;await new Promise(r=>{v.onseeked=r;v.currentTime=.05});
+  cx.drawImage(v,0,0,W,H);const poster=cv.toDataURL('image/jpeg',.72);
+  const stream=cv.captureStream(24);let actx=null;
+  try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume();const src=actx.createMediaElementSource(v),dst=actx.createMediaStreamDestination();src.connect(dst);dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}
+  const mt=['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));if(!mt)throw new Error('codec');
+  const rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:vbr,audioBitsPerSecond:64e3});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const done=new Promise(r=>rec.onstop=r);rec.start(500);
+  let stop=false;const finish=()=>{if(stop)return;stop=true;try{v.pause()}catch(e){}setTimeout(()=>{try{rec.stop()}catch(e){}},300)};
+  let tick=0;const draw=()=>{if(stop)return;cx.drawImage(v,0,0,W,H);const t=v.currentTime;if(t>=dur||v.ended)return finish();vidProg('Compressing video… '+Math.round(t/dur*100)+'%',t/dur);if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(draw);else tick=requestAnimationFrame(draw)};
+  await v.play();draw();
+  const guard=setTimeout(finish,(dur+8)*1000);await done;clearTimeout(guard);cancelAnimationFrame(tick);if(actx)try{actx.close()}catch(e){}
+  const blob=new Blob(chunks,{type:'video/webm'});URL.revokeObjectURL(url);vidProg(null);
+  if(blob.size<2000){toast('Compression failed');return null}
+  if(blob.size>8*1024*1024){toast('Video is still too big. Try a shorter clip.');return null}
+  return{blob,poster,dur:Math.round(dur*10)/10}
+ }catch(e){URL.revokeObjectURL(url);vidProg(null);toast("Couldn't compress this video");return null}}
+async function vidUpload(blob){const m=me();vidProg('Uploading… 0%',0);
+ try{const a=await sbToken();if(!a){vidProg(null);toast('Sign in online to upload videos');return null}
+  const name=m.id+'/'+rid()+'.webm';
+  const ok=await new Promise(res=>{const x=new XMLHttpRequest();x.open('POST',SB_URL+'/storage/v1/object/media/'+name);x.setRequestHeader('Authorization','Bearer '+a);x.setRequestHeader('apikey',SB_KEY);x.setRequestHeader('Content-Type','video/webm');x.setRequestHeader('x-upsert','false');
+   x.upload.onprogress=e=>{if(e.lengthComputable)vidProg('Uploading… '+Math.round(e.loaded/e.total*100)+'%',e.loaded/e.total)};x.onload=()=>res(x.status>=200&&x.status<300?1:x.status);x.onerror=()=>res(0);x.send(blob)});
+  vidProg(null);
+  if(ok!==1){toast(ok===404||ok===400||ok===403?'Video storage is not set up yet':"Couldn't upload the video");return null}
+  return SB_URL+'/storage/v1/object/public/media/'+name}catch(e){vidProg(null);toast("Couldn't upload the video");return null}}
+async function vidPublishPrep(media){for(const x of media){if(x.vblob){const u=await vidUpload(x.vblob);if(!u)return false;x.vid=u;delete x.vblob}}return true}
+ACT.cvid=()=>{const f=$('#vidIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file||!CR)return;const v=await vidMake(file,30);if(!v||!CR)return;CR.media=[{src:v.poster,vblob:v.blob,dur:v.dur,vprev:URL.createObjectURL(v.blob)}];updCreate()};f.click()};
+/* reel/post videos */
+function vidReel(sec){const on=sec.classList.contains('act');let v=sec.querySelector('video.rvid');
+ if(!on){if(v){v.pause();v.removeAttribute('src');v.load();v.remove()}return}
+ if(!v){v=document.createElement('video');v.className='rvid';v.src=sec.dataset.vid;v.loop=true;v.playsInline=true;v.muted=RMUTE;v.preload='auto';v.setAttribute('playsinline','');sec.querySelector('.rv').after(v)}
+ vidSyncAll()}
+function vidSyncAll(){const live=TAB==='reels'&&!PG.length&&!document.hidden&&!ST&&!$('.sw:not(.out)')&&!$('.md');
+ $$('#v-reels video.rvid').forEach(v=>{const r=v.closest('.reel');v.muted=RMUTE;const go=live&&r.classList.contains('act')&&!r.classList.contains('paused');if(go){if(v.paused)v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}else v.pause()})}
+const PVO=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(!(v instanceof HTMLVideoElement))return;const sv=me()&&me().s.dataSaver;if(e.isIntersecting&&e.intersectionRatio>.6&&!document.hidden&&!sv){v.preload='auto';v.play().catch(()=>{});const b=v.nextElementSibling;if(b&&b.classList.contains('pvb'))b.style.display='none'}else{v.pause()}}),{threshold:[0,.6,1]});
+new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;(n.matches&&n.matches('video.pv')?[n]:[...n.querySelectorAll?n.querySelectorAll('video.pv'):[]]).forEach(v=>PVO.observe(v))}))}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{const v=e.target.closest&&e.target.closest('.media');if(!v)return;const pv=v.querySelector('video.pv');if(!pv)return;if(pv.paused){pv.play().catch(()=>{});const b=v.querySelector('.pvb');if(b)b.style.display='none'}else{pv.muted=!pv.muted;toast(pv.muted?'Sound off':'Sound on')}},true);
 
 window.__gramly=1;
