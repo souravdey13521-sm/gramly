@@ -1523,7 +1523,7 @@ TITLES.bkp=()=>'Chat backup';
 TITLES.dev=()=>'Devices';
 /* ---- devices: max 2 per account ---- */
 const DEVID=(()=>{try{let d=localStorage.getItem('gramly.dev');if(!d){d='d'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);localStorage.setItem('gramly.dev',d)}return d}catch(e){return 'dx'+Math.random().toString(36).slice(2,10)}})();
-function devName(){const u=navigator.userAgent;const m=(u.match(/Android[^;)]*;\s*([^;)]+)/)||[])[1];return (m||(/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Windows/.test(u)?'Windows PC':/Macintosh/.test(u)?'Mac':/Android/.test(u)?'Android phone':'Phone')).trim().slice(0,30)}
+function devName(){const u=navigator.userAgent;const m=(u.match(/Android[^;)]*;\s*([^;)]+)/)||[])[1];return ((m&&m.trim().length>2&&m.trim()!=='K')?m:null||(/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Windows/.test(u)?'Windows PC':/Macintosh/.test(u)?'Mac':/Android/.test(u)?'Android phone':'Phone')).trim().slice(0,30)}
 async function devList(){const m=me();if(!m)return null;const r=await sbq('/rest/v1/docs?select=id,data,updated_at&coll=eq.dev&deleted=eq.false&owner=eq.'+m.id).catch(()=>null);return r&&r.ok&&Array.isArray(r.j)?r.j.filter(x=>x.data):null}
 async function devPut(id,del){const r=await sbq('/rest/v1/docs?on_conflict=coll,id',{m:'POST',h:{Prefer:'resolution=merge-duplicates,return=minimal'},b:[{coll:'dev',id,to_uid:null,data:del?null:{n:devName(),ts:Date.now()},deleted:!!del}]}).catch(()=>null);return !!(r&&r.ok)}
 function devForceOut(msg){resetUI();if(DB.tok)delete DB.tok[DB.session];DB.session=null;flush();showAuth('login');if(msg)toast(msg)}
