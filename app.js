@@ -128,6 +128,23 @@ async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new Text
 /* ---- seed content (demo people, NOT logins) ---- */
 const BOT_C=['Love this 😍','Wow, stunning shot!','This is so good 🔥','Goals 🙌','Where was this taken?','Amazing colors!','Obsessed with this ✨','Need to go here asap','Pure vibes 💯','Beautiful 🤍'];
 const BOT_R=['Haha love that 😄','Totally! Tell me more','That\'s awesome 🔥','Let\'s catch up soon!','Ahh yes 🙌','Sending good vibes ✨','Ok noted 👍','Wow, really? 😮'];
+function purgeDemo(){
+ const bots=new Set(DB.users.filter(u=>u.bot||/^b\d+$/.test(u.id)).map(u=>u.id));
+ if(bots.size){
+  DB.users=DB.users.filter(u=>!bots.has(u.id));
+  const pids=new Set(DB.posts.filter(p=>bots.has(p.uid)).map(p=>p.id));
+  DB.posts=DB.posts.filter(p=>!bots.has(p.uid));
+  DB.posts.forEach(p=>{p.likes=(p.likes||[]).filter(x=>!bots.has(x));p.comments=(p.comments||[]).filter(c=>!bots.has(c.uid));if(p.base)p.base=0});
+  DB.stories=DB.stories.filter(x=>!bots.has(x.uid));
+  bots.forEach(b=>{delete DB.dms[b]});
+  Object.keys(DB.dms||{}).forEach(k=>{if(bots.has(k))delete DB.dms[k]});
+  Object.values(DB.notifs||{}).forEach((a,i,all)=>{});
+  Object.keys(DB.notifs||{}).forEach(k=>{DB.notifs[k]=(DB.notifs[k]||[]).filter(n=>!bots.has(n.from)&&!bots.has(n.uid))});
+  DB.users.forEach(u=>{['followers','following','saved','hidden','muted','blocked','restricted','favorites','closeFriends'].forEach(f=>{if(Array.isArray(u[f]))u[f]=u[f].filter(x=>!bots.has(x)&&!pids.has(x))});u.highlights=(u.highlights||[]);u.fBase=0;u.gBase=0});
+ }
+ DB.users.forEach(u=>{u.fBase=0;u.gBase=0});
+ DB.seeded=true;DB.hlSeeded=true;
+}
 function seedWorld(){
  const now=Date.now(),H=36e5;
  const B=[['aria.lens','Aria Lens','📷 Street & light photographer\nChasing golden hours ✨','Photographer',1,12400,0,'Golden hour only',1],
@@ -187,7 +204,7 @@ const UN_MSG="Usernames can only use lowercase letters, numbers, periods and und
 function showAuth(mode,add){
  closeAll();const a=$('#auth');a.classList.remove('hide');$('#shell').classList.add('hide');
  const su=mode==='signup';
- a.innerHTML=`<div class="logo">Gramly</div>${su?'<div class="sub">Sign up to see photos and videos from your friends.</div>':''}<form id="af" autocomplete="off">${su?`<input name="name" placeholder="Full name" maxlength="40" required><input name="username" placeholder="Username" maxlength="30" required autocapitalize="none" autocorrect="off" spellcheck="false" data-input="unfmt">`:''}<input name="${su?'email':'id'}" placeholder="${su?'Email':'Username or email'}" ${su?'type="email"':''} required autocapitalize="none"><input name="pass" type="password" placeholder="Password" required ${su?'minlength="6"':''}>${su?'<input name="pass2" type="password" placeholder="Confirm password" required>':''}<div class="err" id="aerr"></div><button class="btn" type="submit">${su?'Sign up':'Log in'}</button></form><div class="swap">${su?'Have an account? <b data-a="authmode" data-m="login">Log in</b>':'Don\'t have an account? <b data-a="authmode" data-m="signup">Sign up</b>'}</div>${add?'<div class="swap"><b data-a="authcancel">Cancel</b></div>':''}`;
+ a.innerHTML=`<div class="logo">Gramly</div>${su?'<div class="sub">Sign up to see photos and videos from your friends.</div>':''}<form id="af" autocomplete="off">${su?`<input name="name" placeholder="Full name" maxlength="40" required><input name="username" placeholder="Username" maxlength="30" required autocapitalize="none" autocorrect="off" spellcheck="false" data-input="unfmt">`:''}<input name="${su?'email':'id'}" placeholder="${su?'Email':'Username or email'}" ${su?'type="email"':''} required autocapitalize="none"><input name="pass" type="password" placeholder="Password" required ${su?'minlength="6"':''}>${su?'<input name="pass2" type="password" placeholder="Confirm password" required>':''}<div class="err" id="aerr"></div><button class="btn" type="submit">${su?'Sign up':'Log in'}</button></form><div class="swap">${su?'Have an account? <b data-a="authmode" data-m="login">Log in</b>':'Don\'t have an account? <b data-a="authmode" data-m="signup">Sign up</b>'}</div>${su?'':'<div class="swap"><b data-a="forgot">Forgot password?</b></div>'}${add?'<div class="swap"><b data-a="authcancel">Cancel</b></div>':''}`;
  a._add=add;
  $('#af').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));const err=m=>{$('#aerr').textContent=m};err('');
   const btn=$('#af button.btn');if(btn)btn.disabled=true;const done=()=>{if(btn)btn.disabled=false};
@@ -220,6 +237,20 @@ function showAuth(mode,add){
     return err(e.message==='bad'?'Incorrect username/email or password.':sbErr(e))}
    await enter(j)}
   }finally{done()}}}
+ACT.forgot=async()=>{
+ const r=await ask('Reset password',[{ph:'Your email address',type:'email'}],'Send code','We will email you a 6-digit code. If you log in on a new phone after this, chats that were only on your old phone will not appear there, unless you saved a chat backup (Settings > Chat backup).');
+ if(!r)return;const em=r[0].trim().toLowerCase();if(!mailRe.test(em))return toast('Enter a valid email address');
+ const x=await sbRaw('/auth/v1/recover',{m:'POST',b:{email:em}});if(!x.ok&&x.s!==400)return toast(x.s===429?'Too many tries. Wait a minute.':'Could not send the code. Try again.');
+ toast('If this email has an account, a code was sent');
+ for(let i=0;i<4;i++){
+  const c=await ask('Enter the code',[{ph:'6-digit code',max:8},{ph:'New password (6+ characters)',type:'password'},{ph:'Confirm new password',type:'password'}],'Reset password','Code sent to '+em);
+  if(!c)return;if(c[1].length<6){toast('Password must be at least 6 characters');continue}if(c[1]!==c[2]){toast('Passwords do not match');continue}
+  const v=await sbRaw('/auth/v1/verify',{m:'POST',b:{type:'recovery',email:em,token:c[0].trim()}});
+  if(!v.ok||!v.j||!v.j.access_token){toast('Wrong or expired code');continue}
+  const u=await sbRaw('/auth/v1/user',{m:'PUT',b:{password:c[1]},h:{Authorization:'Bearer '+v.j.access_token}});
+  if(!u.ok){toast('Could not set the new password. Try again.');return}
+  const uid=v.j.user.id;try{const k=DB.e2&&DB.e2[uid];if(k&&k.priv){k.wrap=await e2Wrap(k.priv,c[1]);save()}}catch(e){}
+  toast('Password changed. Log in with the new password.');return}};
 function askCode(a,em,fin){
  a.innerHTML=`<div class="logo">Gramly</div><div class="sub">We sent a code to <b>${esc(em)}</b>. Enter it below to confirm your email.</div><form id="cf" autocomplete="off"><input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Confirmation code" maxlength="10" required><div class="err" id="aerr"></div><button class="btn" type="submit">Confirm</button></form><div class="swap"><b id="rs">Resend code</b></div><div class="swap"><b data-a="authmode" data-m="signup">Use a different email</b></div>`;
  const rs=$('#rs'),err=m=>{$('#aerr').textContent=m};let t=0,iv=0;
@@ -871,7 +902,7 @@ const SP={
 root(){const m=me();return `<div class="srch">${ic('search',0,18)}<input data-input="filt" placeholder="Search settings" aria-label="Search settings"></div>
  ${sSec('Your content')}${sRow('bookmark','Saved','Posts and reels you saved','saved')}${sSec('Your account')}${sRow('user2','Accounts Center','Profiles, personal details, security','acct')}
  ${sSec('How you use Gramly')}${sRow('at','How others can interact with you','Messages, tags, comments, hidden words','interact')}${sRow('eye','What you see','Favorites, muted, suggested content','what')}${sRow('lock','Message lock','Fingerprint, face or password','mlock')}${sRow('bell','Notifications','Messages and calls when the app is closed','notif')}${YT_FEATURE?sRow('reels','YouTube Shorts','Show Shorts in Reels','yt'):''}${sRow('gear','Your app and media','Theme, accessibility, language, data','media')}${sRow('chart','For professionals','Creator account and insights','pro')}
- ${sSec('Your activity')}${sRow('clock','Your activity','Time spent, likes, comments, deleted','activity')}${sRow('bell','Notifications','Push notification preferences','notif')}
+ ${sSec('Your activity')}${sRow('clock','Your activity','Time spent, likes, comments, deleted','activity')}${sRow('bell','Notifications','Push notification preferences','notif')}${sRow('download','Chat backup','Save or restore your chats','bkp')}
  ${sSec('Who can see your content')}${sRow('lock','Privacy and safety','Private account, Close Friends, blocked','privacy')}
  ${sSec('More info and support')}${sRow('info','Help and info','Account status, privacy policy','help')}
  ${sSec('Login')}<button class="sr" data-a="addacct" data-m="signup">${ic('plus',0,24)}<div class="gr" style="color:var(--blue)">Add account</div></button><button class="sr" data-a="dologout">${ic('x',0,24)}<div class="gr" style="color:var(--red)">Log out ${esc(m.username)}</div></button>`},
@@ -883,7 +914,7 @@ acct_pass(){return `<button class="sr" data-a="chpass">${ic('key',0,24)}<div cla
 interact(){const m=me();return `${sSel('msgReplies','msg','Messages and story replies')}${sSel('tags','tag','Tags and mentions')}${sSel('commentsWho','comment','Comments')}${sRow('eyeoff','Hidden words',m.hiddenWords.length+' word'+(m.hiddenWords.length===1?'':'s'),'hidden')}${sRow('ban','Restricted accounts',m.restricted.length+' account'+(m.restricted.length===1?'':'s'),'restricted')}${sTog('limit','shield','Limit unwanted interactions','Temporarily limit comments and DMs from people who recently followed you')}`},
 hidden(){const m=me();return `${sTog('hiddenOn','eyeoff','Hide comments','Comments containing your words are hidden')}<button class="sr" data-a="hwadd">${ic('plus',0,24)}<div class="gr" style="color:var(--blue)">Add a word or phrase</div></button><div class="chips">${m.hiddenWords.map((w,i)=>`<span class="chip">${esc(w)} <button data-a="hwdel" data-i="${i}" aria-label="Remove">${ic('x',0,14)}</button></span>`).join('')||'<span class="sec-s">No custom words yet.</span>'}</div>`},
 restricted(){return userList(me().restricted,u=>`<button class="btn sm sec" data-a="unres" data-u="${u.id}">Unrestrict</button>`,'No restricted accounts.<br>Restrict someone from their profile menu.')},
-what(){const m=me();return `${sRow('star','Favorites',m.favorites.length+' account'+(m.favorites.length===1?'':'s'),'favorites')}${sRow('bell','Muted accounts',m.muted.length+' account'+(m.muted.length===1?'':'s'),'muted')}${sSel('sensitive','eyeoff','Suggested content')}${sTog('hideCounts','heart','Hide like and share counts','Only you will see total likes on your own posts')}<button class="sr" data-a="nodemo">${ic('user',0,24)}<div class="gr">Remove demo accounts<small>Unfollow the built-in sample accounts and delete their chats</small></div></button>`},
+what(){const m=me();return `${sRow('star','Favorites',m.favorites.length+' account'+(m.favorites.length===1?'':'s'),'favorites')}${sRow('bell','Muted accounts',m.muted.length+' account'+(m.muted.length===1?'':'s'),'muted')}${sSel('sensitive','eyeoff','Suggested content')}${sTog('hideCounts','heart','Hide like and share counts','Only you will see total likes on your own posts')}`},
 muted(){return userList(me().muted,u=>`<button class="btn sm sec" data-a="unmute" data-u="${u.id}">Unmute</button>`,'No muted accounts.')},
 favorites(){const m=me();return `<div class="sec-s" style="padding-top:12px">Posts from favorites show first via the Favorites feed.</div>`+m.following.map(U).filter(Boolean).map(u=>uRow(u,`<button data-a="favtg" data-u="${u.id}" aria-label="Favorite">${ic('star',m.favorites.includes(u.id),26)}</button>`)).join('')},
 media(){const th=DB.theme;return `${sSec('Theme')}<div class="seg">${[['light','Light'],['dark','Dark'],['system','System']].map(([k,l])=>`<button class="${th===k?'on':''}" data-a="theme" data-v="${k}">${l}</button>`).join('')}</div>${sTog('archive','clock','Archiving','Save expired stories to your archive')}${sTog('download','dl','Download photos','Allow saving your photos')}${sTog('reduceMotion','rot','Reduce motion','Turn off most animations')}${sSel('lang','globe','Language')}${sTog('dataSaver','chart','Data saver','Lower media quality and stop looping reel motion')}`},
@@ -1081,7 +1112,7 @@ addEventListener('pagehide',flush);addEventListener('beforeunload',flush);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&DB)flush();syncAudio()});
 {const mq=matchMedia('(prefers-color-scheme: dark)');const onMq=()=>{if(DB&&DB.theme==='system')applyTheme()};if(mq.addEventListener)mq.addEventListener('change',onMq);else if(mq.addListener)mq.addListener(onMq)}
 addEventListener('DOMContentLoaded',()=>{
- DB=load();DB.tok=DB.tok||{};if(!DB.seeded)seedWorld();seedHL();maintain();RMUTE=!!DB.rmute;persist();applyTheme();
+ DB=load();DB.tok=DB.tok||{};purgeDemo();maintain();RMUTE=!!DB.rmute;persist();applyTheme();
  const sp=$('#splash');let left=false,t2=0;
  const leave=()=>{if(left)return;left=true;clearTimeout(t1);sp.classList.add('out');t2=setTimeout(()=>sp.remove(),700);sp.addEventListener('transitionend',()=>{clearTimeout(t2);sp.remove()},{once:true});
   purgeLegacy().then(()=>{if(DB.session&&me())enterApp();else{DB.session=null;showAuth(DB.users.some(u=>!u.bot)?'login':'signup')}})};
@@ -1403,7 +1434,7 @@ async function vidMake(file,maxSec){
  const k=Math.min(1,480/Math.min(v.videoWidth,v.videoHeight)),W=Math.max(2,Math.round(v.videoWidth*k/2)*2),H=Math.max(2,Math.round(v.videoHeight*k/2)*2);
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');
  const vbr=Math.max(250e3,Math.min(700e3,Math.floor(4e6*8/dur)-64e3));
- vidProg('Compressing video… 0%',0);
+ vidProg('Loading video… 0%',0);
  try{
   v.muted=false;v.volume=1;v.currentTime=0;await new Promise(r=>{v.onseeked=r;v.currentTime=.05});
   cx.drawImage(v,0,0,W,H);const poster=cv.toDataURL('image/jpeg',.72);
@@ -1413,7 +1444,7 @@ async function vidMake(file,maxSec){
   const rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:vbr,audioBitsPerSecond:64e3});const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   const done=new Promise(r=>rec.onstop=r);rec.start(500);
   let stop=false;const finish=()=>{if(stop)return;stop=true;try{v.pause()}catch(e){}setTimeout(()=>{try{rec.stop()}catch(e){}},300)};
-  let tick=0;const draw=()=>{if(stop)return;cx.drawImage(v,0,0,W,H);const t=v.currentTime;if(t>=dur||v.ended)return finish();vidProg('Compressing video… '+Math.round(t/dur*100)+'%',t/dur);if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(draw);else tick=requestAnimationFrame(draw)};
+  let tick=0;const draw=()=>{if(stop)return;cx.drawImage(v,0,0,W,H);const t=v.currentTime;if(t>=dur||v.ended)return finish();vidProg('Loading video… '+Math.round(t/dur*100)+'%',t/dur);if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(draw);else tick=requestAnimationFrame(draw)};
   await v.play();draw();
   const guard=setTimeout(finish,(dur+8)*1000);await done;clearTimeout(guard);cancelAnimationFrame(tick);if(actx)try{actx.close()}catch(e){}
   const blob=new Blob(chunks,{type:'video/webm'});URL.revokeObjectURL(url);vidProg(null);
@@ -1455,6 +1486,17 @@ async function pushEnable(){if(!pushSupported())return toast("This browser can't
   if(!r.ok)return toast("Couldn't save notification settings");DB.push={on:true,ep:j.endpoint};save();toast('Notifications are on')}catch(e){toast("Couldn't turn on notifications")}}
 async function pushDisable(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){const ep=sub.endpoint;await sub.unsubscribe();try{await sbq('/rest/v1/push_subs?endpoint=eq.'+encodeURIComponent(ep),{m:'DELETE'})}catch(e){}}}catch(e){}DB.push={on:false};save();toast('Notifications are off')}
 TITLES.notif=()=>'Notifications';
+TITLES.bkp=()=>'Chat backup';
+SP.bkp=()=>`<div class="sec-s" style="padding-top:12px">Save your chats to a file, protected by a password you choose. After resetting your password or switching phones, restore them from the file. Keep the file and the password safe: nobody can recover them for you.</div><button class="sr" data-a="bkpout">${ic('download',0,24)}<div class="gr">Save backup file</div></button><button class="sr" data-a="bkpin">${ic('plus',0,24)}<div class="gr">Restore from backup file</div></button><input type="file" id="bkpF" accept=".gbk,.json,application/json" hidden>`;
+ACT.bkpout=async()=>{const m=me();const p=await askNew('Backup password','Choose a backup password (6+ characters)',/^.{6,60}$/,'Use at least 6 characters');if(!p)return;
+ const chats={};Object.entries(DB.dms).forEach(([k,c])=>{if(k.startsWith(m.id+'|'))chats[k]=c});const grp=(DB.groups||{});
+ const pl={v:1,uid:m.id,chats,groups:grp,ts:Date.now()};const w=await e2Wrap(pl,p);
+ const bl=new Blob([JSON.stringify({gramly:1,w})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='gramly-backup-'+new Date().toISOString().slice(0,10)+'.gbk';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast('Backup saved to Downloads')};
+ACT.bkpin=()=>{const f=$('#bkpF');f.value='';f.onchange=async()=>{const fl=f.files[0];if(!fl)return;let j;try{j=JSON.parse(await fl.text());if(!j.w)throw 0}catch(e){return toast('This is not a Gramly backup file')}
+ const r=await ask('Backup password',[{ph:'Password',type:'password'}],'Restore');if(!r)return;let pl;try{pl=await e2Unwrap(j.w,r[0])}catch(e){return toast('Wrong password')}
+ const m=me();if(pl.uid!==m.id)return toast('This backup belongs to another account');let n=0;
+ Object.entries(pl.chats||{}).forEach(([k,c])=>{const cur=DB.dms[k];if(!cur){DB.dms[k]=c;n+=c.msgs.length;return}const have=new Set(cur.msgs.map(x=>x.id));c.msgs.forEach(x=>{if(!have.has(x.id)){cur.msgs.push(Object.assign({},x,{nosrv:true}));n++}});cur.msgs.sort((a,b)=>a.ts-b.ts)});
+ DB.groups=Object.assign({},pl.groups||{},DB.groups||{});save();toast('Restored '+n+' messages');if(typeof refreshTop==='function')refreshTop()};f.click()};
 SP.notif=()=>{const on=!!(DB.push&&DB.push.on)&&(!pushSupported()||Notification.permission==='granted');const sup=pushSupported();
  return `<div class="sec-s" style="padding-top:12px">Get a notification for new messages and incoming calls even when Gramly is closed. Notifications only say who wrote, never what. Your messages stay end-to-end encrypted.</div>${sup?`<div class="sr" data-a="pushsw"><div class="gr">Notifications on this phone<small>${on?'On':Notification.permission==='denied'?'Blocked in browser settings':'Off'}</small></div><span class="sw2 ${on?'on':''}"></span></div>${on?`<div style="padding:8px 16px"><button class="btn sec sm" data-a="pushtest">Send a test notification</button></div>`:''}`:`<div class="sec-s">This browser does not support notifications. Install Gramly from Chrome to the home screen.</div>`}`};
 ACT.pushsw=async()=>{if(DB.push&&DB.push.on)await pushDisable();else await pushEnable();refreshTop()};
