@@ -1477,13 +1477,15 @@ document.addEventListener('click',e=>{const v=e.target.closest&&e.target.closest
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const u8=b=>{const p='='.repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
 async function pushKey(){const r=await fetch(SB_URL+'/functions/v1/hyper-handler',{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}});if(!r.ok)throw new Error('nofn');const j=await r.json();if(!j.key)throw new Error('nokey');return j.key}
-async function pushEnable(){if(!pushSupported())return toast("This browser can't show notifications");if(!synOK())return toast('Sign in and go online first');
- const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Notifications are blocked. Allow them in the browser settings.');
- let key;try{key=await pushKey()}catch(e){return toast("Notification server isn't set up yet")}
- try{const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(sub){const cur=sub.options&&sub.options.applicationServerKey;if(cur&&btoa(String.fromCharCode(...new Uint8Array(cur))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')!==key){await sub.unsubscribe();sub=null}}
-  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)});
+const pTO=(p,ms,n)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error(n+' timed out')),ms))]);
+const pFail=(step,e)=>textModal('Notifications could not be turned on','<p>Step: '+esc(step)+'</p><p>'+esc((e&&(e.name?e.name+': ':'')+(e.message||''))||'unknown')+'</p><p>Please send this text to the developer.</p>');
+async function pushEnable(){if(!pushSupported())return pFail('support',new Error('This browser has no push support'));if(!synOK())return toast('Sign in and go online first');toast('Turning on…');
+ let perm;try{perm=await pTO(Notification.requestPermission(),20000,'permission')}catch(e){return pFail('permission',e)}if(perm!=='granted')return toast('Notifications are blocked. Allow them in the browser settings.');
+ let key;try{key=await pTO(pushKey(),15000,'server key')}catch(e){return pFail('server key',e)}
+ let st='service worker';try{const reg=await pTO(navigator.serviceWorker.ready,10000,'service worker');st='subscription check';let sub=await reg.pushManager.getSubscription();if(sub){const cur=sub.options&&sub.options.applicationServerKey;if(cur&&btoa(String.fromCharCode(...new Uint8Array(cur))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')!==key){await sub.unsubscribe();sub=null}}
+  st='subscribe';if(!sub)sub=await pTO(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)}),20000,'subscribe');st='save';
   const j=sub.toJSON?sub.toJSON():sub;const r=await sbq('/rest/v1/push_subs?on_conflict=endpoint',{m:'POST',h:{Prefer:'resolution=merge-duplicates,return=minimal'},b:[{endpoint:j.endpoint,sub:j}]});
-  if(!r.ok)return toast("Couldn't save notification settings");DB.push={on:true,ep:j.endpoint};save();toast('Notifications are on')}catch(e){toast("Couldn't turn on notifications")}}
+  if(!r.ok)return pFail('save',new Error('server answered '+r.s));DB.push={on:true,ep:j.endpoint};save();toast('Notifications are on')}catch(e){pFail(st,e)}}
 async function pushDisable(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){const ep=sub.endpoint;await sub.unsubscribe();try{await sbq('/rest/v1/push_subs?endpoint=eq.'+encodeURIComponent(ep),{m:'DELETE'})}catch(e){}}}catch(e){}DB.push={on:false};save();toast('Notifications are off')}
 TITLES.notif=()=>'Notifications';
 TITLES.bkp=()=>'Chat backup';
