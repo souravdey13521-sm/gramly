@@ -1445,7 +1445,7 @@ document.addEventListener('click',e=>{const v=e.target.closest&&e.target.closest
 /* ===== v16: push notifications when the app is closed (Web Push) ===== */
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const u8=b=>{const p='='.repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
-async function pushKey(){const r=await fetch(SB_URL+'/functions/v1/push',{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}});if(!r.ok)throw new Error('nofn');const j=await r.json();if(!j.key)throw new Error('nokey');return j.key}
+async function pushKey(){const r=await fetch(SB_URL+'/functions/v1/hyper-handler',{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}});if(!r.ok)throw new Error('nofn');const j=await r.json();if(!j.key)throw new Error('nokey');return j.key}
 async function pushEnable(){if(!pushSupported())return toast("This browser can't show notifications");if(!synOK())return toast('Sign in and go online first');
  const perm=await Notification.requestPermission();if(perm!=='granted')return toast('Notifications are blocked. Allow them in the browser settings.');
  let key;try{key=await pushKey()}catch(e){return toast("Notification server isn't set up yet")}
