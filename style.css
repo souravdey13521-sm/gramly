@@ -405,3 +405,5 @@ textarea{resize:none}
 
 .scbgl.ct,.svm .bgi.ct{background-size:contain!important;background-repeat:no-repeat}
 .scbgl{touch-action:none}.scc2{touch-action:none}
+
+.scbgl.ct,.svm .bgi.ct{background-size:contain!important;background-repeat:no-repeat!important;background-position:center!important}
