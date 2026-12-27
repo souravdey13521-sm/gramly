@@ -367,3 +367,12 @@ textarea{resize:none}
 .scc2,.svm{container-type:inline-size}
 .scc2 .stk{touch-action:none;user-select:none}
 .schint{position:absolute;left:0;right:0;top:45%;text-align:center;color:#fffa;font-size:20px;pointer-events:none;z-index:3}
+
+.swap b{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}
+
+.qrfs{position:fixed;inset:0;z-index:99999;background:#000}
+.qrfs video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.qrfr{position:absolute;left:50%;top:44%;width:66vw;height:66vw;max-width:300px;max-height:300px;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:24px;box-shadow:0 0 0 100vmax #0007}
+.qrx{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:14px;color:#fff;width:44px;height:44px;border-radius:22px;background:#0006;display:flex;align-items:center;justify-content:center}
+.qrh{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);text-align:center;color:#fff;font-weight:600;padding:0 24px}
+.qrh small{display:block;font-weight:400;opacity:.8;margin-top:6px}

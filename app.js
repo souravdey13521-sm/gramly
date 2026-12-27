@@ -1547,9 +1547,9 @@ async function qrLogin(pl){toast('Logging in…');
   const em=(j.user.email||'').toLowerCase();if(d){u=userFromDoc(uid,d);u.ae=u.ae||em;u.email=u.email||em}else{const md=j.user.user_metadata||{};u=mkUser({id:uid,name:md.name||'User',username:md.un||em.split('@')[0].replace(/[^a-z0-9._]/g,'').slice(0,30)||'user',email:em,ae:em})}
   DB.users.push(u)}
  DB.session=u.id;save();flush();enterApp();synSoon(100)}
-ACT.qrscan=async()=>{if(!('BarcodeDetector' in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return textModal('Scan the QR code','<p>Open your phone camera app and point it at the QR code on your other device (Settings → Devices → Link a new device). Tap the link it shows.</p>');
- let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return toast('Camera permission is needed to scan')}
- const md=modal(`<h3>Scan QR code</h3><video id="qrv" playsinline muted style="width:100%;border-radius:14px;background:#000"></video><p class="sub">On your other device: Settings → Devices → Link a new device</p><div class="bt"><button data-r="1">Cancel</button></div>`);
+ACT.qrscan=async()=>{if(!('BarcodeDetector' in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Scanner not supported here. Scan the QR with your phone camera app and tap the link.');
+ let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return toast('Camera is blocked. Allow the camera for this site in Chrome, or scan with your phone camera app.')}
+ const md=document.createElement('div');md.className='qrfs';md.innerHTML=`<video id="qrv" playsinline muted></video><div class="qrfr"></div><button class="qrx" data-r="1" aria-label="Close">${ic('x',0,26)}</button><div class="qrh">Scan the QR code shown on your other device<small>Settings → Devices → Link a new device</small></div>`;$('#layer').append(md);
  const v=$('#qrv',md);v.srcObject=st;v.play().catch(()=>{});let stop=0;const end=()=>{stop=1;st.getTracks().forEach(t=>t.stop());md.remove()};
  md.addEventListener('click',e=>{if(e.target.closest('[data-r]'))end()});
  const det=new BarcodeDetector({formats:['qr_code']});
