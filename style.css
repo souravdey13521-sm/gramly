@@ -395,3 +395,13 @@ textarea{resize:none}
 .pinfs.shake .pind{animation:pshk .35s}
 @keyframes pshk{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
 .md{z-index:500}
+
+/* v31 splash */
+.simg{width:110px;height:110px;border-radius:0;object-fit:contain;animation:splIn .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes splIn{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+
+.post{content-visibility:auto;contain-intrinsic-size:auto 560px}
+.pvs{position:absolute;right:10px;bottom:10px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+
+.scbgl.ct,.svm .bgi.ct{background-size:contain!important;background-repeat:no-repeat}
+.scbgl{touch-action:none}.scc2{touch-action:none}
