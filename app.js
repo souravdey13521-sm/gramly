@@ -286,7 +286,7 @@ async function loginDone(j,pass,o){
    if(!rr.ok){toast('Could not log out the other device. Try again.');return bail()}
    role='f'}}
  DB.role[uid]=role;DB.devSince[uid]=since;if(role==='f'&&!had&&o.verified)DB.cut[uid]=Date.now();
- if(L){try{await sbRaw('/rest/v1/docs?on_conflict=coll,id',{m:'POST',h:Object.assign({Prefer:'resolution=merge-duplicates,return=minimal'},hd),b:[{coll:'dev',id:DEVID,to_uid:null,data:{n:devName(),ts:Date.now(),since,r:role},deleted:false}]});DB.devReg=DB.devReg||{};DB.devReg[uid]=1}catch(e){}}
+ if(L){try{await sbRaw('/rest/v1/docs?on_conflict=coll,id',{m:'POST',h:Object.assign({Prefer:'resolution=merge-duplicates,return=minimal'},hd),b:[{coll:'dev',id:DEVID,to_uid:null,data:{n:devName(),ts:Date.now(),since,r:role},deleted:false}]}).then(r0=>{if(r0.ok){DB.devReg=DB.devReg||{};DB.devReg[uid]=1}})}catch(e){}}
  await e2Login(uid,pass).catch(()=>{});let u=U(uid);
  if(!u){let d=null;try{const r=await sbRaw('/rest/v1/docs?select=data&coll=eq.profile&id=eq.'+uid,{h:hd});d=r.j&&r.j[0]&&r.j[0].data}catch(e){}
   if(d){u=userFromDoc(uid,d);u.ae=u.ae||em;u.email=u.email||em}
@@ -1627,7 +1627,7 @@ async function devCheck(){const m=me();if(!m||!synOK())return;try{const L=await 
   const on=ROLE(m.id)==='f'&&cnt>=2;if(!!DB.mirror[m.id]!==on){DB.mirror[m.id]=on;synSoon(300)}
   if(Date.now()-(mine.data.ts||0)>36e5||mine.data.r!==ROLE(m.id)||mine.data.since==null)await devPut(DEVID);
   save();return}
- if(DB.devReg[m.id]){delete DB.devReg[m.id];delete DB.role[m.id];save();return devForceOut('You were logged out from another device')}
+ if(DB.devReg[m.id]){const q=await sbq('/rest/v1/docs?select=deleted&coll=eq.dev&id=eq.'+DEVID).catch(()=>null);if(!q||!q.ok||!Array.isArray(q.j))return;if(q.j[0]&&q.j[0].deleted){delete DB.devReg[m.id];delete DB.role[m.id];save();return devForceOut('You were logged out from another device')}}
  const act=L.filter(fresh);
  if(act.length<2){if(await devPut(DEVID)){DB.devReg[m.id]=1;save()}return}
  const md=modal(`<h3>Device limit reached</h3><p>Your account is already logged in on 2 devices. Log out one of them to use Gramly here.</p><div class="fl">${act.map(x=>`<div class="row" style="padding:8px 0"><div class="gr"><b>${esc(x.data.n||'Device')}</b><small>Last active ${ago(x.data.ts||0,1)}</small></div><button class="btn sm sec" data-did="${esc(x.id)}">Log out</button></div>`).join('')}</div><div class="bt"><button data-did="">Log out here</button></div>`);
