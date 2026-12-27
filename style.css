@@ -376,3 +376,22 @@ textarea{resize:none}
 .qrx{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:14px;color:#fff;width:44px;height:44px;border-radius:22px;background:#0006;display:flex;align-items:center;justify-content:center}
 .qrh{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);text-align:center;color:#fff;font-weight:600;padding:0 24px}
 .qrh small{display:block;font-weight:400;opacity:.8;margin-top:6px}
+/* v29 */
+.limb{display:block;width:calc(100% - 32px);margin:8px 16px;padding:12px 14px;border-radius:12px;background:var(--sec);text-align:left;font-size:13px;color:var(--fg);border:0}
+.limb b{display:block;font-size:14px;margin-bottom:2px}
+.pinfs{position:fixed;inset:0;z-index:99999;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;align-items:center;padding:calc(var(--sat,0px) + 24px) 20px 24px;overflow:auto}
+.pinfs .pinx{align-self:flex-start;background:none;border:0;color:var(--fg);padding:6px}
+.pinfs .pint{text-align:center;margin-top:clamp(8px,6vh,48px)}
+.pinfs .pint h2{font-size:22px;margin:8px 0 4px}
+.pinfs .pint p{color:var(--mut);font-size:13px}
+.pinfs .pind{display:flex;gap:14px;margin:26px 0 22px;min-height:16px}
+.pinfs .pind i{width:14px;height:14px;border-radius:50%;border:2px solid var(--fg);display:block}
+.pinfs .pind i.on{background:var(--fg)}
+.pinfs .pinp{display:grid;grid-template-columns:repeat(3,76px);gap:14px 22px;margin-top:auto}
+.pinfs .pk{width:76px;height:76px;border-radius:50%;border:0;background:var(--sec);color:var(--fg);font-size:28px;font-weight:500;display:flex;align-items:center;justify-content:center;user-select:none}
+.pinfs .pk:active{opacity:.6}
+.pinfs .pk.f{background:none;font-size:24px}
+.pinfs .pinf{margin:14px 0 0;color:var(--blue);background:none;border:0;font-size:14px}
+.pinfs.shake .pind{animation:pshk .35s}
+@keyframes pshk{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.md{z-index:500}

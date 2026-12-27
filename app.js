@@ -207,7 +207,7 @@ function showAuth(mode,add){
  const su=mode==='signup';
  a.innerHTML=`<div class="logo">Gramly</div>${su?'<div class="sub">Sign up to see photos and videos from your friends.</div>':''}<form id="af" autocomplete="off">${su?`<input name="name" placeholder="Full name" maxlength="40" required><input name="username" placeholder="Username" maxlength="30" required autocapitalize="none" autocorrect="off" spellcheck="false" data-input="unfmt">`:''}<input name="${su?'email':'id'}" placeholder="${su?'Email':'Username or email'}" ${su?'type="email"':''} required autocapitalize="none"><input name="pass" type="password" placeholder="Password" required ${su?'minlength="6"':''}>${su?'<input name="pass2" type="password" placeholder="Confirm password" required>':''}<div class="err" id="aerr"></div><button class="btn" type="submit">${su?'Sign up':'Log in'}</button></form><div class="swap">${su?'Have an account? <b data-a="authmode" data-m="login">Log in</b>':'Don\'t have an account? <b data-a="authmode" data-m="signup">Sign up</b>'}</div>${su?'':'<div class="swap"><b data-a="forgot">Forgot password?</b></div>'}${add?'<div class="swap"><b data-a="authcancel">Cancel</b></div>':''}`;
  a._add=add;
- $('#af').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));const err=m=>{$('#aerr').textContent=m};err('');
+ $('#af').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));const err=m=>{$('#aerr').textContent=m;if(m&&!su){const pp=$('#af input[name=pass]');if(pp)pp.value=''}};err('');
   const btn=$('#af button.btn');if(btn)btn.disabled=true;const done=()=>{if(btn)btn.disabled=false};
   try{
   if(su){const un=f.username.trim().toLowerCase();
@@ -219,48 +219,92 @@ function showAuth(mode,add){
    let sg;try{sg=await sbSignup(em,f.pass,{un,name:f.name.trim()})}catch(e){return err(NETRE.test(e.message)?sbErr(e):e.message)}
    const fin=s=>{const u=mkUser({id:s.user.id,name:f.name.trim(),username:un,email:em,ae:em});DB.users.push(u);seedFor(u);DB.tok[u.id]=tokOf(s);e2Login(u.id,f.pass).catch(()=>{});DB.session=u.id;save();flush();enterApp();synSoon(100)};
    if(sg.access_token)return err('Email verification is switched off on the server, so accounts cannot be created.');askCode(a,em,fin)}
-  else{const id=f.id.trim().toLowerCase();let ae=null,rec=null;
+  else{const id=f.id.trim().toLowerCase();let ae=null,j=null;
    if(id.includes('@'))ae=id;
-   else{const lu=DB.users.find(x=>!x.bot&&x.username===id);
-    if(lu&&lu.ae)ae=lu.ae;
-    else{try{rec=await sbFindUser(id)}catch(e){return err(sbErr(e))}
-     if(!rec)return err('Incorrect username or password.');
-     if(rec.data&&rec.data.ae)ae=rec.data.ae;else return err('On this phone, log in with your email address.')}}
-   const enter=async j=>{const uid=j.user.id;DB.tok[uid]=tokOf(j);await e2Login(uid,f.pass).catch(()=>{});let u=U(uid);
-    if(!u){let d=rec&&rec.id===uid?rec.data:null;if(!d){try{const r=await sbRaw('/rest/v1/docs?select=data&coll=eq.profile&id=eq.'+uid,{h:{Authorization:'Bearer '+j.access_token}});d=r.j&&r.j[0]&&r.j[0].data}catch(e){}}
-     if(d){u=userFromDoc(uid,d);u.ae=u.ae||ae;u.email=u.email||ae}
-     else{const md=j.user.user_metadata||{};u=mkUser({id:uid,name:md.name||md.un||'User',username:md.un||ae.split('@')[0].replace(/[^a-z0-9._]/g,'').slice(0,30)||'user',email:ae,ae});seedFor(u)}
-     DB.users.push(u)}
-    if(u.s.twofa){const code=String(100000+rnd(900000));toast('Demo security code: '+code);const r=await ask('Two-factor authentication',[{ph:'6-digit code',max:6}],'Confirm','Enter the code we sent you (shown in the toast for this demo).');if(!r||r[0]!==code)return err('Invalid security code.')}
-    DB.session=u.id;save();flush();enterApp();synSoon(100)};
-   let j;try{j=await sbLogin(ae,f.pass)}catch(e){
-    if(e.message==='unconfirmed'){try{await sbResend(ae)}catch(x){return err(x.message)}return askCode(a,ae,s=>{enter(s).catch(x=>{const o=$('#aerr');if(o)o.textContent=sbErr(x)})})}
-    return err(e.message==='bad'?'Incorrect username/email or password.':sbErr(e))}
-   await enter(j)}
+   else{const lu=DB.users.find(x=>!x.bot&&x.username===id);if(lu&&lu.ae&&!isSynAe(lu.ae))ae=lu.ae}
+   if(ae){try{j=await sbLogin(ae,f.pass)}catch(e){
+     if(e.message==='unconfirmed'){try{await sbResend(ae)}catch(x){return err(x.message)}return askCode(a,ae,s2=>{loginFin(a,s2,f.pass,{ae,verified:true})})}
+     return err(e.message==='bad'?'Incorrect username/email or password.':sbErr(e))}}
+   else{const r=await srvOp('login',{id,pass:f.pass});
+    if(r.s===200&&r.j&&r.j.session&&r.j.session.access_token)j=r.j.session;
+    else if(r.s===0)return err("Can't reach the server. Check your internet.");
+    else if(r.j&&r.j.err==='unconfirmed')return err('Confirm your email first, then log in.');
+    else if(r.s===401||(r.j&&r.j.err==='bad'))return err('Incorrect username or password.');
+    else return err('Username login needs a server update. Log in with your email for now.')}
+   await loginFin(a,j,f.pass,{ae:ae||(j.user&&j.user.email),verified:false})}
   }finally{done()}}}
 ACT.forgot=async()=>{
- const r=await ask('Reset password',[{ph:'Your email address',type:'email'}],'Send code','We will email you a 6-digit code. If you log in on a new phone after this, chats that were only on your old phone will not appear there, unless you saved a chat backup (Settings > Chat backup).');
- if(!r)return;const em=r[0].trim().toLowerCase();if(!mailRe.test(em))return toast('Enter a valid email address');
- const x=await sbRaw('/auth/v1/recover',{m:'POST',b:{email:em}});if(!x.ok&&x.s!==400)return toast(x.s===429?'Too many tries. Wait a minute.':'Could not send the code. Try again.');
- toast('If this email has an account, a code was sent');
+ const r=await ask('Reset password',[{ph:'Username or email address'}],'Send code','We will email a 6-digit code to the email of this account. If you log in on a new phone after this, chats that were only on your old phone will not appear there, unless you saved a chat backup (Settings > Chat backup).');
+ if(!r)return;const id=r[0].trim().toLowerCase();if(!id)return;const viaMail=id.includes('@');
+ if(viaMail&&!mailRe.test(id))return toast('Enter a valid email address');
+ if(!viaMail&&!unOK(id))return toast('Enter a valid username or email');
+ if(viaMail){const x=await sbRaw('/auth/v1/recover',{m:'POST',b:{email:id}});if(!x.ok&&x.s!==400)return toast(x.s===429?'Too many tries. Wait a minute.':'Could not send the code. Try again.')}
+ else{const x=await srvOp('recover',{id});if(x.s===0)return toast("Can't reach the server. Check your internet.");if(x.s===429)return toast('Too many tries. Wait a minute.');if(x.s!==200)return toast('Username reset needs a server update. Use your email for now.')}
+ toast('If this account exists, a code was sent');
  for(let i=0;i<4;i++){
-  const c=await ask('Enter the code',[{ph:'6-digit code',max:8},{ph:'New password (6+ characters)',type:'password'},{ph:'Confirm new password',type:'password'}],'Reset password','Code sent to '+em);
+  const c=await ask('Enter the code',[{ph:'6-digit code',max:8},{ph:'New password (6+ characters)',type:'password'},{ph:'Confirm new password',type:'password'}],'Reset password','Check the email of your account.');
   if(!c)return;if(c[1].length<6){toast('Password must be at least 6 characters');continue}if(c[1]!==c[2]){toast('Passwords do not match');continue}
-  const v=await sbRaw('/auth/v1/verify',{m:'POST',b:{type:'recovery',email:em,token:c[0].trim()}});
-  if(!v.ok||!v.j||!v.j.access_token){toast('Wrong or expired code');continue}
-  const u=await sbRaw('/auth/v1/user',{m:'PUT',b:{password:c[1]},h:{Authorization:'Bearer '+v.j.access_token}});
-  if(!u.ok){toast('Could not set the new password. Try again.');return}
-  const uid=v.j.user.id;try{const k=DB.e2&&DB.e2[uid];if(k&&k.priv){k.wrap=await e2Wrap(k.priv,c[1]);save()}}catch(e){}
-  toast('Password changed. Log in with the new password.');return}};
-function askCode(a,em,fin){
- a.innerHTML=`<div class="logo">Gramly</div><div class="sub">We sent a code to <b>${esc(em)}</b>. Enter it below to confirm your email.</div><form id="cf" autocomplete="off"><input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Confirmation code" maxlength="10" required><div class="err" id="aerr"></div><button class="btn" type="submit">Confirm</button></form><div class="swap"><b id="rs">Resend code</b></div><div class="swap"><b data-a="authmode" data-m="signup">Use a different email</b></div>`;
+  let sess=null;
+  if(viaMail){const v=await sbRaw('/auth/v1/verify',{m:'POST',b:{type:'recovery',email:id,token:c[0].trim()}});
+   if(!v.ok||!v.j||!v.j.access_token){toast('Wrong or expired code');continue}
+   const u=await sbRaw('/auth/v1/user',{m:'PUT',b:{password:c[1]},h:{Authorization:'Bearer '+v.j.access_token}});
+   if(!u.ok){toast('Could not set the new password. Try again.');return}sess=v.j}
+  else{const x=await srvOp('reset',{id,token:c[0].trim(),pass:c[1]});
+   if(x.s===200&&x.j&&x.j.session&&x.j.session.access_token)sess=x.j.session;
+   else if(x.j&&x.j.err==='code'){toast('Wrong or expired code');continue}
+   else{toast('Could not reset the password. Try again.');return}}
+  try{const k=DB.e2&&DB.e2[sess.user.id];if(k&&k.priv){k.wrap=await e2Wrap(k.priv,c[1]);save()}}catch(e){}
+  toast('Password changed. Logging in…');
+  const rr=await loginDone(sess,c[1],{ae:sess.user.email,verified:true}).catch(()=>null);
+  if(!rr||rr.need||rr.err){showAuth('login');toast('Password changed. Log in with the new password.')}
+  return}};
+async function srvOp(op,body){try{const r=await fetch(SB_URL+'/functions/v1/hyper-handler',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+SB_KEY},body:JSON.stringify(Object.assign({op},body))});let j=null;try{j=await r.json()}catch(e){}return{s:r.status,j}}catch(e){return{s:0,j:null}}}
+async function sbOtp(em){const r=await sbRaw('/auth/v1/otp',{m:'POST',b:{email:em,create_user:false}});if(!r.ok)throw new Error(r.s===429?'Too many tries. Wait a minute.':'Could not send the code. Try again.')}
+async function sbVerifyAny(em,code){for(const t of ['email','magiclink']){const r=await sbRaw('/auth/v1/verify',{m:'POST',b:{type:t,email:em,token:code}});if(r.ok&&r.j&&r.j.access_token)return r.j}throw new Error('Wrong or expired code.')}
+const ROLE=uid=>(DB.role&&DB.role[uid])||'f';
+const lim=()=>{const m=me();return !!m&&ROLE(m.id)==='l'};
+const LIMMSG="This isn't your main account. Link this phone first.";
+async function loginFin(a,j,pass,o){const setErr=m=>{const e=$('#aerr');if(e)e.textContent=m};
+ try{const r=await loginDone(j,pass,o);
+  if(r&&r.need){const em=r.email;try{await sbOtp(em)}catch(e){setErr(e.message);return}askCode(a,em,s2=>{loginFin(a,s2,pass,{ae:em,verified:true})},'dev');return}
+  if(r&&r.err)setErr(r.err)}catch(e){setErr(sbErr(e))}}
+async function loginDone(j,pass,o){
+ const uid=j.user.id,em=((j.user&&j.user.email)||o.ae||'').toLowerCase();
+ DB.tok=DB.tok||{};DB.role=DB.role||{};DB.cut=DB.cut||{};DB.devSince=DB.devSince||{};DB.tok[uid]=tokOf(j);
+ const had=DB.role[uid];let role=(o.verified||had==='f')?'f':'l';
+ const hd={Authorization:'Bearer '+j.access_token};
+ let L=null;try{const r=await sbRaw('/rest/v1/docs?select=id,data&coll=eq.dev&deleted=eq.false&owner=eq.'+uid,{h:hd});if(r.ok&&Array.isArray(r.j))L=r.j.filter(x=>x.data)}catch(e){}
+ const bail=()=>{delete DB.tok[uid];save();showAuth('login');return{cancel:1}};
+ let since=Date.now();
+ if(L){const fresh=x=>Date.now()-(x.data.ts||0)<30*864e5,here=L.find(x=>x.id===DEVID),act=L.filter(x=>x.id!==DEVID&&fresh(x));
+  if(here)since=here.data.since!=null?here.data.since:0;
+  if(!here&&act.length>=2){
+   if(!o.verified){delete DB.tok[uid];return{need:1,email:em}}
+   const old=act.slice().sort((x,y)=>(x.data.since||0)-(y.data.since||0)),kick=old[old.length-1];
+   if(!await confirmM('Device limit reached','Your account is on 2 devices. Log out "'+(kick.data.n||'Device')+'" to continue on this phone?','Log out & continue',true))return bail();
+   const rr=await sbRaw('/rest/v1/docs?on_conflict=coll,id',{m:'POST',h:Object.assign({Prefer:'resolution=merge-duplicates,return=minimal'},hd),b:[{coll:'dev',id:kick.id,to_uid:null,data:null,deleted:true}]});
+   if(!rr.ok){toast('Could not log out the other device. Try again.');return bail()}
+   role='f'}}
+ DB.role[uid]=role;DB.devSince[uid]=since;if(role==='f'&&!had&&o.verified)DB.cut[uid]=Date.now();
+ if(L){try{await sbRaw('/rest/v1/docs?on_conflict=coll,id',{m:'POST',h:Object.assign({Prefer:'resolution=merge-duplicates,return=minimal'},hd),b:[{coll:'dev',id:DEVID,to_uid:null,data:{n:devName(),ts:Date.now(),since,r:role},deleted:false}]});DB.devReg=DB.devReg||{};DB.devReg[uid]=1}catch(e){}}
+ await e2Login(uid,pass).catch(()=>{});let u=U(uid);
+ if(!u){let d=null;try{const r=await sbRaw('/rest/v1/docs?select=data&coll=eq.profile&id=eq.'+uid,{h:hd});d=r.j&&r.j[0]&&r.j[0].data}catch(e){}
+  if(d){u=userFromDoc(uid,d);u.ae=u.ae||em;u.email=u.email||em}
+  else{const md=j.user.user_metadata||{};u=mkUser({id:uid,name:md.name||md.un||'User',username:md.un||em.split('@')[0].replace(/[^a-z0-9._]/g,'').slice(0,30)||'user',email:em,ae:em});seedFor(u)}
+  DB.users.push(u)}
+ if(u.s&&u.s.twofa){const code=String(100000+rnd(900000));toast('Demo security code: '+code);const r=await ask('Two-factor authentication',[{ph:'6-digit code',max:6}],'Confirm','Enter the code we sent you (shown in the toast for this demo).');if(!r||r[0]!==code)return{err:'Invalid security code.'}}
+ DB.session=u.id;save();flush();enterApp();synSoon(100);
+ if(role==='l')setTimeout(()=>toast('Logged in. This phone is not linked yet, so chats are locked.'),1200);
+ return{ok:1}}
+function askCode(a,em,fin,kind){
+ a.innerHTML=`<div class="logo">Gramly</div><div class="sub">${kind==='dev'?'Your account is already on 2 devices. ':''}We sent a code to <b>${esc(em)}</b>. ${kind==='dev'?'':'Enter it below to confirm your email.'}</div><form id="cf" autocomplete="off"><input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Confirmation code" maxlength="10" required><div class="err" id="aerr"></div><button class="btn" type="submit">Confirm</button></form><div class="swap"><b id="rs">Resend code</b></div>${kind==='dev'?'<div class="swap"><b data-a="authmode" data-m="login">Cancel</b></div>':'<div class="swap"><b data-a="authmode" data-m="signup">Use a different email</b></div>'}`;
  const rs=$('#rs'),err=m=>{$('#aerr').textContent=m};let t=0,iv=0;
  const tick=()=>{if(!rs.isConnected){clearInterval(iv);return}if(t>0){rs.textContent='Resend code in '+t+'s';rs.style.opacity='.5';t--}else{clearInterval(iv);rs.textContent='Resend code';rs.style.opacity=''}};
  const cool=n=>{t=n;clearInterval(iv);tick();iv=setInterval(tick,1000)};cool(45);
- rs.onclick=async()=>{if(t>0||rs.dataset.b)return;rs.dataset.b='1';err('');try{await sbResend(em);err('A new code was sent.');cool(60)}catch(e){err(NETRE.test(e.message)?sbErr(e):e.message)}finally{delete rs.dataset.b}};
+ rs.onclick=async()=>{if(t>0||rs.dataset.b)return;rs.dataset.b='1';err('');try{if(kind==='dev')await sbOtp(em);else await sbResend(em);err('A new code was sent.');cool(60)}catch(e){err(NETRE.test(e.message)?sbErr(e):e.message)}finally{delete rs.dataset.b}};
  $('#cf').onsubmit=async ev=>{ev.preventDefault();err('');const c=String(new FormData(ev.target).get('code')).replace(/\D/g,'');if(c.length<6)return err('Enter the code from your email.');
   const b=$('#cf button.btn');b.disabled=true;
-  try{let s;try{s=await sbVerify(em,c)}catch(e){return err(NETRE.test(e.message)?sbErr(e):e.message)}fin(s)}finally{b.disabled=false}};
+  try{let s;try{s=kind==='dev'?await sbVerifyAny(em,c):await sbVerify(em,c)}catch(e){return err(NETRE.test(e.message)?sbErr(e):e.message)}fin(s)}finally{b.disabled=false}};
  const f=$('#cf input');f&&setTimeout(()=>f.focus(),60)}
 ACT.authmode=el=>showAuth(el.dataset.m,$('#auth')._add);
 ACT.authcancel=()=>{$('#auth').classList.add('hide');$('#shell').classList.remove('hide')};
@@ -273,11 +317,11 @@ function resetUI(){GEN++;synStop();if(TT){clearInterval(TT);TT=null}if(NT){clear
  Object.keys(RENDERED).forEach(k=>delete RENDERED[k]);closeAll();$$('.view').forEach(v=>{v.innerHTML='';v.classList.toggle('on',v.id==='v-home')});$('#nav').innerHTML=''}
 function enterApp(){const a=$('#auth');a.classList.add('hide');const s=$('#shell');s.classList.remove('hide');s.style.animation='none';void s.offsetWidth;s.style.animation='';
  resetUI();applyPrefs();RENDERED.home=1;renderNav();renderHome(true);updBadges();startTimers();setTimeout(devCheck,4000)}
-async function logout(){const ok=await confirmM('Log out?','You can log back in any time with your username and password.','Log out',true);if(!ok)return;resetUI();if(DB.tok)delete DB.tok[DB.session];DB.session=null;flush();showAuth('login')}
+async function logout(){const ok=await confirmM('Log out?','You can log back in any time with your username and password.','Log out',true);if(!ok)return;try{const m0=me();if(m0&&synOK()){await devPut(DEVID,true);if(DB.devReg)delete DB.devReg[m0.id]}}catch(e){}resetUI();if(DB.tok)delete DB.tok[DB.session];DB.session=null;flush();showAuth('login')}
 function startTimers(){synStart();if(TT)return;TT=setInterval(tick,10000);NT=setInterval(noteSweep,30000)}
 function tick(){const m=me();if(!m||document.hidden)return;const k=dayKey();m.s.time[k]=(m.s.time[k]||0)+10;const keys=Object.keys(m.s.time);if(keys.length>30)delete m.s.time[keys[0]];
  if(m.s.reminder&&m.s.time[k]/60>=m.s.reminder&&m.s._rem!==k){m.s._rem=k;toast("You've reached your daily time limit")}
- if(++tickN%3===0)save();if(tickN%90===0)devCheck()}
+ if(++tickN%3===0)save();if(tickN%6===0)devCheck()}
 function noteSweep(){const m=me();if(!m)return;let ch=false;if(m.note&&!noteTxt(m.note)){m.note=null;ch=true}DB.users.forEach(u=>{if(u.bot&&u.note&&!noteTxt(u.note)){u.note.ts=Date.now();ch=true}});if(ch){save();if(RENDERED.home)renderHome(false,true);inboxUpd()}}
 /* ================= SHELL / NAV ================= */
 function renderNav(){const m=me();const TABS=[['home','home'],['reels','reels'],['dm','sendp'],['search','search'],['profile','user']];
@@ -666,11 +710,14 @@ const dmTabs=()=>{const nr=Object.entries(DB.dms).filter(([k,c])=>k.startsWith(m
 function activeRow(){const m=me();const us=m.following.map(U).filter(u=>u&&!m.blocked.includes(u.id)&&(noteTxt(u.note)||(m.s.activity&&u.online)));const mn=noteTxt(m.note);
  return `<div class="tray" style="padding-top:4px"><div class="tr" data-a="note"><div class="note ${mn?'':'nph'}">${esc(mn||'Your note')}</div>${av(m,56)}<small class="mu">Your note</small></div>${us.map(u=>`<div class="tr" data-a="openchat" data-u="${u.id}">${noteTxt(u.note)?`<div class="note">${esc(noteTxt(u.note))}</div>`:''}${av(u,56,'',m.s.activity&&u.online?'<i class="on"></i>':'')}<small>${esc(u.name.split(' ')[0])}</small></div>`).join('')}</div>`}
 function cvListHTML(){return lkRow()+cvListHTML0()}
-function cvListHTML0(){const m=me();const L=Object.entries(DB.dms).filter(([k])=>k.startsWith(m.id+'|')).map(([k,c])=>c).filter(c=>(c.tab==='general'?'primary':c.tab)===DMT&&!c.lock&&U(c.with)&&!(isG(c.with)&&(GRP()[c.with]||{}).gone)&&!m.blocked.includes(c.with)&&c.msgs.length).filter(c=>{const u=U(c.with);const q=DMQ.toLowerCase();return !q||u.username.includes(q)||u.name.toLowerCase().includes(q)}).sort((a,b)=>b.msgs[b.msgs.length-1].ts-a.msgs[a.msgs.length-1].ts);
+function limList(){const m=me();const ids=[...new Set([...(m.following||[]),...(m.followers||[])])].map(U).filter(u=>u&&!u.bot&&u.id!==m.id);const q=DMQ.toLowerCase();const L=ids.filter(u=>!q||u.username.includes(q)||(u.name||'').toLowerCase().includes(q));
+ if(!L.length)return `<div class="empty"><h3>No chats yet</h3>Link this phone to see your chats.</div>`;
+ return L.map(u=>`<button class="cv" data-a="openchat" data-u="${u.id}">${av(u,56)}<div class="gr"><b>${esc(u.name||u.username)}</b><small>Tap to message</small></div></button>`).join('')}
+function cvListHTML0(){const m=me();if(lim())return limList();const L=Object.entries(DB.dms).filter(([k])=>k.startsWith(m.id+'|')).map(([k,c])=>c).filter(c=>(c.tab==='general'?'primary':c.tab)===DMT&&!c.lock&&U(c.with)&&!(isG(c.with)&&(GRP()[c.with]||{}).gone)&&!m.blocked.includes(c.with)&&c.msgs.length).filter(c=>{const u=U(c.with);const q=DMQ.toLowerCase();return !q||u.username.includes(q)||u.name.toLowerCase().includes(q)}).sort((a,b)=>b.msgs[b.msgs.length-1].ts-a.msgs[a.msgs.length-1].ts);
  if(!L.length)return `<div class="empty"><h3>${DMQ?'No results':DMT==='requests'?'No message requests':'No messages'}</h3>${DMQ?'Try a different name.':DMT==='requests'?'Requests from people you don\'t follow show up here.':'Start a conversation with the pencil icon.'}</div>`;
  return L.map(c=>{const u=U(c.with),x=c.msgs[c.msgs.length-1],un=c.msgs.some(y=>y.from!==m.id&&y.read===false&&!y.del);return `<button class="cv ${un?'un':''}" data-a="openchat" data-u="${u.id}">${av(dpU(u,c),56,storyState(u.id),m.s.activity&&u.online?'<i class="on"></i>':'')}<div class="gr"><b>${esc(c.nick||u.name||u.username)}</b><small>${x.from===m.id?'You: ':''}${esc(prevText(x))} · ${ago(x.ts,1)}${c.muted?' 🔕':''}</small></div>${un?'<i class="udot"></i>':''}</button>`}).join('')}
 function openDMs(){if(lkNeed()){unlockUI().then(ok=>{if(ok)openDMs()});return}DMT='primary';DMQ='';
- page(()=>{const m=me();return `<div class="pgh"><button data-a="back" aria-label="Back">${ic('back',0,26)}</button><h2 class="l" data-a="acctsw" style="cursor:pointer;display:flex;align-items:center;gap:4px;margin-right:0">${esc(m.username)} ${ic('down',0,16,2.6)}</h2><button data-a="newmsg" aria-label="New message">${ic('edit',0,24)}</button><button data-a="dmmore" aria-label="Message settings">${ic('more',0,24)}</button></div><div class="pgb"><div class="srch">${ic('search',0,18)}<input data-input="dmq" placeholder="Search" aria-label="Search messages" value="${esc(DMQ)}"></div><div id="dma">${activeRow()}</div><div class="sec-t" style="padding-bottom:0">${T('messages')}</div><div class="dmtabs" id="dmt">${dmTabs()}</div><div id="cvl">${cvListHTML()}</div></div>`},{dm:1})}
+ page(()=>{const m=me();return `<div class="pgh"><button data-a="back" aria-label="Back">${ic('back',0,26)}</button><h2 class="l" data-a="acctsw" style="cursor:pointer;display:flex;align-items:center;gap:4px;margin-right:0">${esc(m.username)} ${ic('down',0,16,2.6)}</h2><button data-a="newmsg" aria-label="New message">${ic('edit',0,24)}</button><button data-a="dmmore" aria-label="Message settings">${ic('gear',0,24)}</button></div><div class="pgb"><div class="srch">${ic('search',0,18)}<input data-input="dmq" placeholder="Search" aria-label="Search messages" value="${esc(DMQ)}"></div>${lim()?`<button class="limb" data-a="openlnk"><b>This phone is not linked</b>Chats are locked here. Tap to link with your main phone.</button>`:''}<div id="dma">${activeRow()}</div><div class="sec-t" style="padding-bottom:0">${T('messages')}</div><div class="dmtabs" id="dmt">${dmTabs()}</div><div id="cvl">${cvListHTML()}</div></div>`},{dm:1})}
 ACT_IN.dmq=el=>{DMQ=el.value.trim();$('#cvl').innerHTML=cvListHTML();const c=lkCfg();if(c.hideF&&c.hpw&&DMQ.length>=4){const q=DMQ;hash('hp:'+q).then(h=>{if(h===c.hpw&&q===DMQ){el.value='';DMQ='';$('#cvl').innerHTML=cvListHTML();LK.fok=Date.now();lkOpen()}})}};
 ACT.dmtab=el=>{DMT=el.dataset.k;$('#dmt').innerHTML=dmTabs();$('#cvl').innerHTML=cvListHTML()};
 ACT.acctsw=()=>openAccounts();
@@ -683,7 +730,7 @@ ACT.reqacc=el=>{const c=conv(el.dataset.u);c.tab='primary';save();refreshTop();i
 ACT.reqdel=el=>{delete DB.dms[ckey(el.dataset.u)];save();popPage();inboxUpd();toast('Request deleted')};
 function compHTML(o){const u=U(o);return `${REPLY?`<div class="rpv"><div>Replying to ${REPLY.from===me().id?'yourself':esc(u.username)}: ${esc(prevText(REPLY))}</div><button data-a="rpx" aria-label="Cancel reply">${ic('x',0,18)}</button></div>`:''}<div class="comp"><button data-a="ccam" aria-label="Camera" style="width:36px;height:36px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center">${ic('cam',0,20)}</button><div class="in"><input id="cmi" data-input="cin" data-enter="csend" data-u="${o}" placeholder="Message…" maxlength="1000" autocomplete="off"><span class="a1" style="gap:12px;display:flex"><button data-a="crec" aria-label="Voice message">${ic('mic',0,22)}</button><button data-a="cimg" aria-label="Gallery">${ic('image',0,22)}</button><button data-a="cfile" aria-label="Attach file">${ic('clip',0,22)}</button></span><button class="a2" style="color:var(--blue);font-weight:600;padding:6px 10px" data-a="csend" data-u="${o}">Send</button></div></div>`}
 function chatHead(o){const m=me(),u0=U(o),cc=conv(o,true),u=dpU(u0,cc);return `<div class="pgh"><button data-a="back" aria-label="Back">${ic('back',0,26)}</button><div class="row" style="flex:1;padding:0;min-width:0;cursor:pointer" data-a="cinfo" data-u="${o}">${av(u,36,storyState(o),m.s.activity&&u.online?'<i class="on" style="width:11px;height:11px"></i>':'')}<div class="gr"><b style="display:flex;gap:4px;align-items:center">${esc(cc.nick||u.name||u.username)}${u.verified?VER:''}</b><small>${esc(chatStatus(u))}</small></div></div>${u0.grp?'':`<button data-a="vcall" data-u="${o}" aria-label="Call">${ic('phone',0,22)}</button><button data-a="vcall" data-v="1" data-u="${o}" aria-label="Video call">${ic('video',0,24)}</button>`}<button data-a="cinfo" data-u="${o}" aria-label="Details">${ic('info',0,24)}</button></div>${vmOf(cc)?`<div class="vanb" data-a="vsheet" data-u="${o}">Vanish messages: ${vLabel(vmOf(cc))} · tap to change</div>`:''}${cc.tab==='requests'?reqBar(o):''}`}
-function openChat(o){const m=me(),u=U(o);if(!u)return;const c=conv(o,true);if(lkNeed()||(c.lock&&Date.now()-LK.fok>120000)){unlockUI().then(ok=>{if(ok)openChat(o)});return}c.msgs.forEach(x=>{if(x.from!==m.id){x.read=true;if(m.s.readReceipts&&!x.rackd&&!u.bot&&!u.grp&&Date.now()-x.ts<12096e5){x.rackd=1;ACKQ.push({peer:o,id:x.id,w:'read'})}}});if(ACKQ.length)synSoon(300);const cn0=c.msgs.length;{const nw=Date.now();c.msgs=c.msgs.filter(x=>!(x.exp&&x.exp<=nw));if(c.msgs.length!==cn0)save()}save();chatOpen=o;REPLY=null;CHATN=c.msgs.length;NEWN=0;updBadges();inboxUpd();
+function openChat(o){const m=me(),u=U(o);if(!u)return;if(lim())return toast(LIMMSG);const c=conv(o,true);if(lkNeed()||(c.lock&&Date.now()-LK.fok>120000)){unlockUI().then(ok=>{if(ok)openChat(o)});return}c.msgs.forEach(x=>{if(x.from!==m.id){x.read=true;if(m.s.readReceipts&&!x.rackd&&!u.bot&&!u.grp&&Date.now()-x.ts<12096e5){x.rackd=1;ACKQ.push({peer:o,id:x.id,w:'read'})}}});if(ACKQ.length)synSoon(300);const cn0=c.msgs.length;{const nw=Date.now();c.msgs=c.msgs.filter(x=>!(x.exp&&x.exp<=nw));if(c.msgs.length!==cn0)save()}save();chatOpen=o;REPLY=null;CHATN=c.msgs.length;NEWN=0;updBadges();inboxUpd();
  page(()=>`<div id="chh">${chatHead(o)}</div><div class="cmw"><div class="cm" id="cm" style="--tc:${conv(o,true).theme||'var(--blue)'}${wallCSS(conv(o,true))}">${msgsHTML(o)}</div><button class="nmb hide" id="nmb" data-a="nmbgo"></button></div><div id="cmp">${compHTML(o)}</div>`,
  {chat:o,
   after:()=>{const b=$('#cm');b.scrollTop=b.scrollHeight;b.onscroll=()=>{if(NEWN&&nearBottom(b))newBtn(0)}},
@@ -933,7 +980,7 @@ const userList=(ids,btn,empty)=>ids.map(U).filter(Boolean).map(u=>uRow(u,btn(u))
 const TITLES={root:T=>T('settings'),acct:()=>'Accounts Center',acct_profiles:()=>'Profiles',acct_personal:()=>'Personal details',acct_pass:()=>'Password and security',interact:()=>'How others can interact with you',hidden:()=>'Hidden words',restricted:()=>'Restricted accounts',what:()=>'What you see',muted:()=>'Muted accounts',favorites:()=>'Favorites',media:()=>'Your app and media',pro:()=>'For professionals',insights:()=>'Insights',activity:()=>'Your activity',time:()=>'Time spent',likes:()=>'Likes',comments:()=>'Comments',deleted:()=>'Recently deleted',notif:()=>'Notifications',privacy:()=>'Privacy and safety',cf:()=>'Close Friends',blocked:()=>'Blocked accounts',help:()=>'Help and info',status:()=>'Account status',archive:()=>'Archive',saved:()=>'Saved'};
 const SP={
 root(){const m=me();return `<div class="srch">${ic('search',0,18)}<input data-input="filt" placeholder="Search settings" aria-label="Search settings"></div>
- ${sSec('Your content')}${sRow('bookmark','Saved','Posts and reels you saved','saved')}${sSec('Your account')}${sRow('user2','Accounts Center','Profiles, personal details, security','acct')}
+ ${lim()?sSec('This phone')+sRow('lock','Link this device','Not linked. Chats are locked here','lnk'):''}${sSec('Your content')}${sRow('bookmark','Saved','Posts and reels you saved','saved')}${sSec('Your account')}${sRow('user2','Accounts Center','Profiles, personal details, security','acct')}
  ${sSec('How you use Gramly')}${sRow('at','How others can interact with you','Messages, tags, comments, hidden words','interact')}${sRow('eye','What you see','Favorites, muted, suggested content','what')}${sRow('lock','Message lock','Fingerprint, face or password','mlock')}${sRow('bell','Notifications','Messages and calls when the app is closed','notif')}${sRow('user','Devices','Where you are logged in','dev')}${YT_FEATURE?sRow('reels','YouTube Shorts','Show Shorts in Reels','yt'):''}${sRow('gear','Your app and media','Theme, accessibility, language, data','media')}${sRow('chart','For professionals','Creator account and insights','pro')}
  ${sSec('Your activity')}${sRow('clock','Your activity','Time spent, likes, comments, deleted','activity')}${sRow('bell','Notifications','Push notification preferences','notif')}${sRow('archive','Chat backup','Save or restore your chats','bkp')}
  ${sSec('Who can see your content')}${sRow('lock','Privacy and safety','Private account, Close Friends, blocked','privacy')}
@@ -967,7 +1014,7 @@ blocked(){return userList(me().blocked,u=>`<button class="btn sm sec" data-a="un
 help(){return `${sRow('user','Account status','See if your account is in good standing','status')}<button class="sr" data-a="policy">${ic('shield',0,24)}<div class="gr">Privacy policy</div>${ic('chev',0,16)}</button><button class="sr" data-a="terms">${ic('list',0,24)}<div class="gr">Terms of use</div>${ic('chev',0,16)}</button><button class="sr" data-a="addacct" data-m="login">${ic('plus',0,24)}<div class="gr">Add account</div></button><button class="sr" data-a="dologout">${ic('x',0,24)}<div class="gr" style="color:var(--red)">Log out</div></button><div class="sec-s" style="text-align:center;padding:20px">Gramly demo · v1.0 · All data stays in this browser</div>`},
 archive(){const m=me();const its=DB.stories.filter(s=>s.uid===m.id).sort((a,b)=>b.ts-a.ts);return its.length?`<div class="sec-s" style="padding-top:12px">${m.s.archive?'Stories are saved here after they expire. Tap one to delete it.':'Archiving is off - expired stories are deleted.'}</div><div class="smp" style="grid-template-columns:repeat(3,1fr)">${its.map(s=>`<div style="aspect-ratio:9/14" data-a="arcdel" data-id="${s.id}">${s.art!=null||s.src?`<img src="${s.art!=null?art(s.art):s.src}" alt="">`:`<div style="width:100%;height:100%;background:${s.bg||BGS[0]};color:#fff;font-size:11px;padding:6px;overflow:hidden">${esc(s.text||'')}</div>`}</div>`).join('')}</div>`:'<div class="empty"><h3>No archived stories</h3>Share a story to see it here.</div>'},
 status(){const m=me();return `<div style="text-align:center;padding:30px 20px"><div style="width:72px;height:72px;border-radius:50%;background:#1ad65c;color:#fff;margin:auto;display:flex;align-items:center;justify-content:center">${ic('check',0,40,3)}</div><h3 style="margin-top:14px">Your account is in good standing</h3><p class="mutd" style="margin-top:6px">No violations found for @${esc(m.username)}.</p></div>${[['Member since',new Date(m.joined).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})],['Content removed','0 items'],['Features you can\'t use','None']].map(([a,b])=>`<div class="sr" style="cursor:default"><div class="gr">${a}</div><span class="v">${b}</span></div>`).join('')}`}};
-function openSP(id){page(()=>hdr(esc((TITLES[id]||(()=>id))(T)))+`<div class="pgb">${SP[id]()}</div>`);if(id==='dev')setTimeout(devPage,50)}
+function openSP(id){page(()=>hdr(esc((TITLES[id]||(()=>id))(T)))+`<div class="pgb">${SP[id]()}</div>`);if(id==='dev')setTimeout(devPage,50);if(id==='lnk')setTimeout(lnkStart,50)}
 const openSettings=()=>openSP('root');
 const openInsights=()=>openSP('insights');
 ACT.insights=openInsights;
@@ -1042,6 +1089,8 @@ function synDocs(m){const M=new Map();const put=(coll,id,data,to)=>M.set(coll+'|
  DB.stories.forEach(s=>{if(s.uid===m.id){const d=Object.assign({},s);delete d.likes;put('story',s.id,d)}});
  Object.entries(DB.dms).forEach(([k,c])=>{if(!k.startsWith(m.id+'|'))return;if(isG(c.with)){const g=GRP()[c.with];if(!g)return;c.msgs.forEach(x=>{if(x.from===m.id&&!x.nosrv){const d=Object.assign({},x);delete d.read;delete d.dlv;delete d.seen;delete d.gd;d.g=gmeta(g);g.mem.forEach(mm=>{if(mm!==m.id&&!(x.gd||{})[mm])put('msg',x.id+'~'+mm,{m:d},mm)})}});return}
   const o=U(c.with);if(!o||o.bot)return;c.msgs.forEach(x=>{if(x.from===m.id&&!x.nosrv){const d=Object.assign({},x);delete d.read;delete d.dlv;delete d.seen;put('msg',x.id,{m:d},c.with)}})});
+ if(DB.mirror&&DB.mirror[m.id]&&ROLE(m.id)==='f'){Object.entries(DB.dms).forEach(([k,c])=>{if(!k.startsWith(m.id+'|'))return;const g=isG(c.with)?GRP()[c.with]:null;if(isG(c.with)&&!g)return;if(!isG(c.with)){const o=U(c.with);if(!o||o.bot)return}
+  c.msgs.forEach(x=>{if(x.undec||x.t==='sig'||(x.src&&String(x.src).length>150000))return;const d=Object.assign({},x);delete d.read;delete d.dlv;delete d.seen;delete d.gd;put('mir',m.id+'|'+x.id,{w:c.with,m:d,g:g?gmeta(g):undefined},m.id)})})}
  return M}
 let SYN={t:0,soon:0,busy:false,again:false,fail:0,quiet:false};
 function synOK(){const m=me();return !!(m&&DB.tok&&DB.tok[m.id]&&navigator.onLine!==false)}
@@ -1049,12 +1098,13 @@ function synSoon(ms){if(!DB||!DB.session||!synOK())return;clearTimeout(SYN.soon)
 function synStop(){clearTimeout(SYN.t);clearTimeout(SYN.soon);SYN.t=0}
 function synLoop(){clearTimeout(SYN.t);SYN.t=setTimeout(async()=>{if(!document.hidden)await synRun();if(SYN.t)synLoop()},CL.s?1000:chatOpen?2000:Math.min(25000,10000+SYN.fail*4000))}
 function synStart(){synStop();if(!synOK())return;setTimeout(()=>{const u=DB&&DB.session;if(u&&DB.tok[u])e2Ensure(u).catch(()=>{})},2500);SYN.t=1;synLoop();synSoon(200)}
-async function synRun(){if(SYN.busy){SYN.again=true;return}if(!synOK())return;SYN.busy=true;const uid=DB.session,g=GEN;try{await synPush(uid,g);await synPull(uid,g);await ackFlush(uid);SYN.fail=0}catch(e){SYN.fail++}finally{SYN.busy=false;if(SYN.again){SYN.again=false;synSoon(400)}}}
+async function synRun(){if(SYN.busy){SYN.again=true;return}if(!synOK())return;SYN.busy=true;const uid=DB.session,g=GEN;try{if(!SYS.cur[uid])await synPull(uid,g);await synPush(uid,g);await synPull(uid,g);await ackFlush(uid);SYN.fail=0}catch(e){SYN.fail++}finally{SYN.busy=false;if(SYN.again){SYN.again=false;synSoon(400)}}}
 async function synPush(uid,g){const m=U(uid);if(!m)return;const cur=synDocs(m);const L=SYS.last[uid]=SYS.last[uid]||{};const out=[];
  for(const[k,d]of cur){const h=light(d.data);if(L[k]!==h)out.push({k,h,row:{coll:d.coll,id:d.id,to_uid:d.to||null,data:d.data,deleted:false}})}
  for(const k of Object.keys(L)){if(!cur.has(k)){const i=k.indexOf('|');out.push({k,h:null,row:{coll:k.slice(0,i),id:k.slice(i+1),to_uid:null,data:null,deleted:true}})}}
  await E2.p[uid];
- for(let j=out.length-1;j>=0;j--){const x=out[j];if(x.row.coll==='msg'&&x.row.data){try{await e2Peer(x.row.to_uid);const enc=await e2Enc(uid,x.row.to_uid,x.row.data);if(!enc){out.splice(j,1);continue}{const m0=x.row.data.m||{};enc.k=m0.t==='sig'?(m0.k==='offer'?'c':'a'):'m'}x.row.data=enc}catch(e){out.splice(j,1)}}}
+ for(let j=out.length-1;j>=0;j--){const x=out[j];if(x.row.coll==='mir'&&x.row.data){try{if(!pkOf(uid)&&DB.e2&&DB.e2[uid])E2.tmp[uid]=DB.e2[uid].pub;const enc=await e2Enc(uid,uid,x.row.data);if(!enc){out.splice(j,1);continue}enc.k='x';x.row.data=enc}catch(e){out.splice(j,1)}continue}
+  if(x.row.coll==='msg'&&x.row.data){try{await e2Peer(x.row.to_uid);const enc=await e2Enc(uid,x.row.to_uid,x.row.data);if(!enc){out.splice(j,1);continue}{const m0=x.row.data.m||{};enc.k=m0.t==='sig'?(m0.k==='offer'?'c':'a'):'m'}x.row.data=enc}catch(e){out.splice(j,1)}}}
  if(g!==GEN||DB.session!==uid)return;
  if(!out.length)return;
  let i=0;while(i<out.length){let sz=0;const ch=[];while(i<out.length&&(ch.length<25)&&(sz<700000||!ch.length)){sz+=JSON.stringify(out[i].row).length;ch.push(out[i++])}
@@ -1068,7 +1118,7 @@ async function synPull(uid,g){const first=!SYS.cur[uid];SYN.quiet=first;let cur=
   if(!r.ok)throw new Error('pull');if(g!==GEN||DB.session!==uid)return;const rows=r.j||[];if(!rows.length)break;
   await e2Rows(uid,rows);if(g!==GEN||DB.session!==uid)return;synApply(uid,rows,ch);const mx=rows[rows.length-1].updated_at;if(Date.parse(mx)>Date.parse(cur))cur=mx;since=Date.parse(cur);if(rows.length<200)break}
  SYS.cur[uid]=cur;sysSave();SYN.quiet=false;synUI(ch)}
-const SYP={profile:0,post:1,story:2,follow:3,like:4,comment:5,msg:6,priv:7};
+const SYP={profile:0,post:1,story:2,follow:3,like:4,comment:5,msg:6,priv:7,mir:8};
 function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]=SYS.last[uid]||{};const adopt=[];
  rows.sort((a,b)=>(SYP[a.coll]??9)-(SYP[b.coll]??9)||Date.parse(a.updated_at)-Date.parse(b.updated_at));
  const q=SYN.quiet;
@@ -1104,7 +1154,11 @@ function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]
    if(own){if(!p.comments.some(c=>c.id===r.id)){p.comments.push({id:r.id,uid,text:d.text,ts:d.ts,likes:[]});adopt.push(key);(ch.cm=ch.cm||new Set()).add(p.id)}break}
    const c=p.comments.find(x=>x.id===r.id);if(c)c.text=d.text;else{p.comments.push({id:r.id,uid:r.owner,text:d.text,ts:d.ts,likes:[]});if(p.uid===uid&&!q)addNotif(uid,{type:'comment',from:r.owner,pid,text:d.text,k:key})}
    (ch.cm=ch.cm||new Set()).add(p.id);break}
-  case 'msg':{if(r.deleted||!d||!d.m)break;const o=own?r.to_uid:r.owner;if(d.m.t==='sig'){if(!own){if(d.m.k==='ack')ackIn(uid,o,d.m,ch);else if(d.m.k==='del')delIn(uid,o,d.m,ch);else callSig(uid,o,d.m)}break}if(d.m.g&&d.m.g.id){const gm=d.m.g,gid=gm.id,base=r.id.split('~')[0],G=GRP(),old=G[gid];
+  case 'mir':{if(!own||r.deleted||!d||!d.m||!d.w)break;if(ROLE(uid)==='l')break;const x0=d.m;if((x0.ts||0)<((DB.cut&&DB.cut[uid])||0))break;const w=d.w;
+   if(isG(w)){const G=GRP();if(!G[w]){if(!d.g)break;G[w]={id:w,name:d.g.n,mem:d.g.mem,owner:d.g.own,ts:d.g.ts||0,left:[]}}if(G[w].gone||!G[w].mem.includes(uid))break}else if(!U(w))break;
+   {const k=uid+'|'+w;let c=DB.dms[k];if(!c)c=DB.dms[k]={id:rid(),with:w,tab:'primary',msgs:[],theme:'',muted:false,vanish:false};if(!c.msgs.some(y=>y.id===x0.id)){c.msgs.push(Object.assign({react:{}},x0,{read:true,nosrv:true}));c.msgs.sort((a2,b2)=>a2.ts-b2.ts)}}
+   adopt.push(key);(ch.chat=ch.chat||new Set()).add(w);break}
+  case 'msg':{if(r.deleted||!d||!d.m)break;if(ROLE(uid)==='l')break;if(d.m.t!=='sig'&&d.m.ts&&d.m.ts<((DB.cut&&DB.cut[uid])||0))break;const o=own?r.to_uid:r.owner;if(d.m.t==='sig'){if(!own){if(d.m.k==='ack')ackIn(uid,o,d.m,ch);else if(d.m.k==='del')delIn(uid,o,d.m,ch);else callSig(uid,o,d.m)}break}if(d.m.g&&d.m.g.id){const gm=d.m.g,gid=gm.id,base=r.id.split('~')[0],G=GRP(),old=G[gid];
     if(!old||(gm.ts||0)>=(old.ts||0))G[gid]=Object.assign({},old||{},{id:gid,name:gm.n,mem:gm.mem.filter(z=>!((old&&old.left)||[]).includes(z)),owner:gm.own,ts:gm.ts||0,left:(old&&old.left)||[]});
     const g=G[gid];if(d.m.left&&!g.left.includes(d.m.left)){g.left.push(d.m.left);g.mem=g.mem.filter(z=>z!==d.m.left)}
     if(!g.mem.includes(uid)||g.gone)break;
@@ -1148,7 +1202,7 @@ addEventListener('DOMContentLoaded',()=>{
  DB=load();DB.tok=DB.tok||{};purgeDemo();maintain();RMUTE=!!DB.rmute;persist();applyTheme();
  const sp=$('#splash');let left=false,t2=0;
  const leave=()=>{if(left)return;left=true;clearTimeout(t1);sp.classList.add('out');t2=setTimeout(()=>sp.remove(),700);sp.addEventListener('transitionend',()=>{clearTimeout(t2);sp.remove()},{once:true});
-  purgeLegacy().then(()=>{if(DB.session&&me()){enterApp();if(QRP){QRP=null;toast('Log out first to link this QR code')}}else{DB.session=null;showAuth(DB.users.some(u=>!u.bot)?'login':'signup');if(QRP){const p=QRP;QRP=null;qrLogin(p)}}})};
+  purgeLegacy().then(()=>{if(DB.session&&me()){enterApp();if(QRP){QRP=null;toast('Log out first to link this QR code')}if(LNKP){const lp=LNKP;LNKP=null;setTimeout(()=>lnkApprove(lp),1500)}}else{DB.session=null;showAuth('login');LNKP=null;if(QRP){const p=QRP;QRP=null;qrLogin(p)}}})};
  const t1=setTimeout(leave,1100);sp.addEventListener('click',leave)});
 
 /* ===== v6: OTP-only accounts ===== */
@@ -1157,7 +1211,7 @@ function dropUsers(ids){const S=new Set(ids);DB.users=DB.users.filter(u=>!S.has(
  Object.keys(DB.dms).forEach(k=>{const c=DB.dms[k];if(S.has(k.split('|')[0])||S.has(c.with))delete DB.dms[k]});
  ids.forEach(id=>{delete DB.notifs[id];delete DB.tok[id];if(DB.e2)delete DB.e2[id];delete SYS.last[id];delete SYS.cur[id];});
  if(S.has(DB.session))DB.session=null;save();try{sysSave()}catch(e){}}
-async function purgeLegacy(){try{const bad=DB.users.filter(u=>!u.bot&&(u.pass||(u.ae&&isSynAe(u.ae))||(DB.tok[u.id]&&isSynAe(u.ae))));if(!bad.length)return;
+async function purgeLegacy(){return;try{const bad=DB.users.filter(u=>!u.bot&&(u.pass||(u.ae&&isSynAe(u.ae))||(DB.tok[u.id]&&isSynAe(u.ae))));if(!bad.length)return;
   const mine=bad.filter(u=>u.pass||DB.tok[u.id]);
   if(mine.length){const ok=await confirmM('Remove old accounts?','Gramly now allows only email-verified (OTP) accounts. These accounts were made without verification and will be removed from this phone: '+mine.map(u=>u.username).join(', ')+'.','Remove',true);if(!ok)return}
   dropUsers(bad.map(u=>u.id));toast('Old accounts removed')}catch(e){}}
@@ -1187,10 +1241,10 @@ async function e2Key(uid,o){const mine=DB.e2&&DB.e2[uid],pk=pkOf(o);if(!mine||!p
  return E2.sh[id]=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:new TextEncoder().encode('gramly-e2e-v1')},hk,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function e2Enc(uid,o,obj){const k=await e2Key(uid,o);if(!k)return null;const iv=crypto.getRandomValues(new Uint8Array(12));return{e:1,iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(obj))))}}
 async function e2Dec(uid,o,d){const k=await e2Key(uid,o);if(!k)throw new Error('nokey');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(d.iv)},k,unb64(d.ct))))}
-async function e2Rows(uid,rows){for(const r of rows){if(r.coll!=='msg'||r.deleted||!r.data||!r.data.e)continue;const peer=r.owner===uid?r.to_uid:r.owner;let m=null;
+async function e2Rows(uid,rows){for(const r of rows){if((r.coll!=='msg'&&r.coll!=='mir')||r.deleted||!r.data||!r.data.e)continue;const peer=r.coll==='mir'||r.owner===uid?(r.coll==='mir'?uid:r.to_uid):r.owner;let m=null;if(r.coll==='mir'&&!pkOf(uid)&&DB.e2&&DB.e2[uid])E2.tmp[uid]=DB.e2[uid].pub;
   try{if(!pkOf(peer)){const pr=rows.find(z=>z.coll==='profile'&&z.id===peer&&z.data&&z.data.pk);if(pr)E2.tmp[peer]=pr.data.pk;else await e2Peer(peer)}
    m=await e2Dec(uid,peer,r.data)}catch(e){try{if(U(peer))U(peer).pk=null;delete E2.tmp[peer];await e2Peer(peer);m=await e2Dec(uid,peer,r.data)}catch(e2){}}
-  r.data=m||{m:{id:r.id,ts:Date.parse(r.updated_at)||Date.now(),t:'text',text:'🔒 This message could not be decrypted',undec:1}}}}
+  r.data=m||(r.coll==='mir'?null:{m:{id:r.id,ts:Date.parse(r.updated_at)||Date.now(),t:'text',text:'🔒 This message could not be decrypted',undec:1}})}}
 
 /* ===== v6: voice & video calls (WebRTC, signalling through encrypted msg docs) ===== */
 const CL={s:null,seen:{}};
@@ -1351,16 +1405,21 @@ function vanimGo(){vphHide();const d=document.createElement('div');d.className='
 /* Message lock v2: PIN + separate hidden-chats password */
 const lkMsg=()=>lkCfg().bio?'Use your fingerprint or face, or enter your PIN.':'Enter your PIN.';
 async function acctPw(){const m=me();const r=await ask('Confirm it is you',[{ph:'Your Gramly account password',type:'password'}],'Continue','This resets the lock on this phone.');if(!r)return false;try{await sbLogin(m.ae,r[0]);return true}catch(e){toast(e.message==='bad'?'Incorrect account password':"Couldn't check. Try again");return false}}
-function unlockUI(){return new Promise(res=>{const c=lkCfg();const m=modal(`<h3>Unlock messages</h3><p>${lkMsg()}</p>${c.bio?'<button class="btn" data-r="bio" style="width:100%;margin-bottom:10px">Use fingerprint / face</button>':''}${c.pin?'<div class="fl"><input type="password" inputmode="numeric" data-i="0" placeholder="PIN" autocomplete="off"></div><button class="lnk" data-r="forgot" style="margin:6px 0 0;color:var(--blue)">Forgot PIN?</button>':''}<div class="bt"><button data-r="0">Cancel</button>${c.pin?'<button data-r="1" class="p">Unlock</button>':''}</div>`);
- let fin=0;const done=ok=>{if(fin)return;fin=1;m.remove();if(ok){LK.locked=false;LK.fok=Date.now()}res(ok)};
- const tryPin=async()=>{const v=$('input',m).value;if(await hash('lk:'+v)===c.pin)done(true);else toast('Wrong PIN')};
- m.addEventListener('click',async e=>{const b=e.target.closest('[data-r]');if(b){const r=b.dataset.r;if(r==='0')return done(false);if(r==='bio'){if(await bioCheck())done(true);else toast('Not recognised');return}if(r==='forgot'){done(false);ACT.lkforgot();return}tryPin()}else if(e.target===m)done(false)});
- m.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')tryPin()});
- if(c.bio)setTimeout(async()=>{if(!fin&&await bioCheck())done(true)},350)})}
+function unlockUI(){return new Promise(res=>{const c=lkCfg();const el=document.createElement('div');el.className='pinfs';
+ const keys=['1','2','3','4','5','6','7','8','9','','0','del'];
+ el.innerHTML=`<button class="pinx" data-k="x" aria-label="Close">${ic('x',0,26)}</button><div class="pint">${ic('lock',0,30)}<h2>Enter PIN</h2><p>${esc(lkMsg())}</p></div>${c.pin?`<div class="pind" id="pind"></div><div class="pinp">${keys.map(k=>k===''?(c.bio?`<button class="pk f" data-k="bio" aria-label="Fingerprint or face">${ic('eye',0,26)}</button>`:'<span></span>'):k==='del'?`<button class="pk f" data-k="del" aria-label="Delete">⌫</button>`:`<button class="pk" data-k="${k}">${k}</button>`).join('')}</div><button class="lnk pinf" data-k="forgot">Forgot PIN?</button>`:`<button class="btn" data-k="bio" style="margin:30px auto 0;display:block;min-width:220px">Use fingerprint / face</button>`}`;
+ $('#layer').append(el);let v='',fin=0;const need=c.pl||0;
+ const dots=()=>{const d=$('#pind',el);if(!d)return;const n=need||6;d.innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<v.length?'on':''}"></i>`).join('')};
+ const done=ok=>{if(fin)return;fin=1;el.remove();if(ok){LK.locked=false;LK.fok=Date.now()}res(ok)};
+ const bad=()=>{el.classList.add('shake');setTimeout(()=>{el.classList.remove('shake');v='';dots()},350);toast('Wrong PIN')};
+ const chk=async()=>{const h=await hash('lk:'+v);if(fin)return;if(h===c.pin)return done(true);if(need?v.length>=need:v.length>=6)bad()};
+ const tryBio=async()=>{if(!fin&&await bioCheck())done(true)};
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;if(k==='x')return done(false);if(k==='bio')return tryBio();if(k==='forgot'){done(false);ACT.lkforgot();return}if(k==='del'){v=v.slice(0,-1);dots();return}if(!c.pin||v.length>=6)return;v+=k;dots();if(need?v.length>=need:v.length>=4)chk()});
+ dots();if(c.bio)setTimeout(tryBio,300)})}
 const askNew=async(t,ph,rx,msg)=>{const r=await ask(t,[{ph,type:'password'},{ph:'Confirm',type:'password'}],'Save');if(!r)return null;if(!rx.test(r[0])){toast(msg);return null}if(r[0]!==r[1]){toast('They do not match');return null}return r[0]};
 ACT.lkpin=async()=>{const c=lkCfg();if(c.pin){const o=await ask('Change PIN',[{ph:'Current PIN',type:'password'}],'Next','Enter your current PIN first.');if(!o)return;if(await hash('lk:'+o[0])!==c.pin){toast('Wrong PIN');return ACT.lkpin()}}
- const v=await askNew('New PIN','New PIN (4 to 6 digits)',/^\d{4,6}$/,'PIN must be 4 to 6 digits');if(!v)return;c.pin=await hash('lk:'+v);save();refreshTop();toast('PIN saved')};
-ACT.lkforgot=async()=>{if(!await acctPw())return;const v=await askNew('New PIN','New PIN (4 to 6 digits)',/^\d{4,6}$/,'PIN must be 4 to 6 digits');if(!v)return;lkCfg().pin=await hash('lk:'+v);LK.locked=false;LK.fok=Date.now();save();refreshTop();toast('PIN reset')};
+ const v=await askNew('New PIN','New PIN (4 to 6 digits)',/^\d{4,6}$/,'PIN must be 4 to 6 digits');if(!v)return;c.pin=await hash('lk:'+v);c.pl=v.length;save();refreshTop();toast('PIN saved')};
+ACT.lkforgot=async()=>{if(!await acctPw())return;const v=await askNew('New PIN','New PIN (4 to 6 digits)',/^\d{4,6}$/,'PIN must be 4 to 6 digits');if(!v)return;{const c0=lkCfg();c0.pin=await hash('lk:'+v);c0.pl=v.length}LK.locked=false;LK.fok=Date.now();save();refreshTop();toast('PIN reset')};
 ACT.lkhpw=async()=>{const c=lkCfg();if(c.hpw){const o=await ask('Change hidden-chats password',[{ph:'Current password',type:'password'}],'Next');if(!o)return;if(await hash('hp:'+o[0])!==c.hpw){toast('Wrong password');return}}
  const v=await askNew('Hidden-chats password','New password (4+ characters)',/^.{4,40}$/,'Use at least 4 characters');if(!v)return;c.hpw=await hash('hp:'+v);save();refreshTop();toast('Hidden-chats password saved')};
 ACT.lkhforgot=async()=>{if(!await acctPw())return;const v=await askNew('Hidden-chats password','New password (4+ characters)',/^.{4,40}$/,'Use at least 4 characters');if(!v)return;lkCfg().hpw=await hash('hp:'+v);save();refreshTop();toast('Password reset')};
@@ -1549,31 +1608,65 @@ async function qrLogin(pl){toast('Logging in…');
   const em=(j.user.email||'').toLowerCase();if(d){u=userFromDoc(uid,d);u.ae=u.ae||em;u.email=u.email||em}else{const md=j.user.user_metadata||{};u=mkUser({id:uid,name:md.name||'User',username:md.un||em.split('@')[0].replace(/[^a-z0-9._]/g,'').slice(0,30)||'user',email:em,ae:em})}
   DB.users.push(u)}
  DB.session=u.id;save();flush();enterApp();synSoon(100)}
-ACT.qrscan=async()=>{if(!('BarcodeDetector' in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Scanner not supported here. Scan the QR with your phone camera app and tap the link.');
- let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return toast('Camera is blocked. Allow the camera for this site in Chrome, or scan with your phone camera app.')}
- const md=document.createElement('div');md.className='qrfs';md.innerHTML=`<video id="qrv" playsinline muted></video><div class="qrfr"></div><button class="qrx" data-r="1" aria-label="Close">${ic('x',0,26)}</button><div class="qrh">Scan the QR code shown on your other device<small>Settings → Devices → Link a new device</small></div>`;$('#layer').append(md);
- const v=$('#qrv',md);v.srcObject=st;v.play().catch(()=>{});let stop=0;const end=()=>{stop=1;st.getTracks().forEach(t=>t.stop());md.remove()};
- md.addEventListener('click',e=>{if(e.target.closest('[data-r]'))end()});
- const det=new BarcodeDetector({formats:['qr_code']});
- const loop=async()=>{if(stop||!md.isConnected)return end();try{const r=await det.detect(v);for(const x of r){const p=qrParse(x.rawValue.split('#')[1]?'#'+x.rawValue.split('#')[1]:'');if(p){end();return qrLogin(p)}}}catch(e){}setTimeout(loop,250)};loop()};
+ACT.qrscan=()=>scanQR('Scan the QR code shown on your other device','',raw=>{const p=qrParse(raw.split('#')[1]?'#'+raw.split('#')[1]:'');if(p){qrLogin(p);return true}return false});
 let QRP=qrParse(location.hash);if(QRP)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 
 /* ---- devices: max 2 per account ---- */
 const DEVID=(()=>{try{let d=localStorage.getItem('gramly.dev');if(!d){d='d'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);localStorage.setItem('gramly.dev',d)}return d}catch(e){return 'dx'+Math.random().toString(36).slice(2,10)}})();
 function devName(){const u=navigator.userAgent;const m=(u.match(/Android[^;)]*;\s*([^;)]+)/)||[])[1];return ((m&&m.trim().length>2&&m.trim()!=='K')?m:null||(/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Windows/.test(u)?'Windows PC':/Macintosh/.test(u)?'Mac':/Android/.test(u)?'Android phone':'Phone')).trim().slice(0,30)}
 async function devList(){const m=me();if(!m)return null;const r=await sbq('/rest/v1/docs?select=id,data,updated_at&coll=eq.dev&deleted=eq.false&owner=eq.'+m.id).catch(()=>null);return r&&r.ok&&Array.isArray(r.j)?r.j.filter(x=>x.data):null}
-async function devPut(id,del){const r=await sbq('/rest/v1/docs?on_conflict=coll,id',{m:'POST',h:{Prefer:'resolution=merge-duplicates,return=minimal'},b:[{coll:'dev',id,to_uid:null,data:del?null:{n:devName(),ts:Date.now()},deleted:!!del}]}).catch(()=>null);return !!(r&&r.ok)}
-function devForceOut(msg){resetUI();if(DB.tok)delete DB.tok[DB.session];DB.session=null;flush();showAuth('login');if(msg)toast(msg)}
-async function devCheck(){const m=me();if(!m||!synOK())return;try{const L=await devList();if(!L)return;DB.devReg=DB.devReg||{};const mine=L.find(x=>x.id===DEVID);
- if(mine){DB.devReg[m.id]=1;if(Date.now()-(mine.data.ts||0)>36e5)await devPut(DEVID);return}
- if(DB.devReg[m.id]){delete DB.devReg[m.id];save();return devForceOut('You were logged out from another device')}
- const act=L.filter(x=>Date.now()-(x.data.ts||0)<30*864e5);
+function devSince(uid){DB.devSince=DB.devSince||{};if(DB.devSince[uid]==null)DB.devSince[uid]=Date.now();return DB.devSince[uid]}
+async function devPutRaw(id,data,del){const r=await sbq('/rest/v1/docs?on_conflict=coll,id',{m:'POST',h:{Prefer:'resolution=merge-duplicates,return=minimal'},b:[{coll:'dev',id,to_uid:null,data:del?null:data,deleted:!!del}]}).catch(()=>null);return !!(r&&r.ok)}
+async function devPut(id,del){const m=me();return devPutRaw(id,{n:devName(),ts:Date.now(),since:m?devSince(m.id):Date.now(),r:m?ROLE(m.id):'f'},del)}
+function devForceOut(msg){const u0=DB.session;resetUI();if(DB.tok)delete DB.tok[DB.session];if(DB.role&&u0)delete DB.role[u0];DB.session=null;flush();showAuth('login');if(msg)toast(msg)}
+async function devCheck(){const m=me();if(!m||!synOK())return;try{const L=await devList();if(!L)return;DB.devReg=DB.devReg||{};DB.devSince=DB.devSince||{};DB.mirror=DB.mirror||{};DB.role=DB.role||{};DB.cut=DB.cut||{};
+ const fresh=x=>Date.now()-(x.data.ts||0)<30*864e5;const mine=L.find(x=>x.id===DEVID);
+ if(mine){DB.devReg[m.id]=1;DB.devSince[m.id]=mine.data.since!=null?mine.data.since:0;
+  if(ROLE(m.id)==='l'&&mine.data.r==='f'&&mine.data.ap){DB.role[m.id]='f';DB.cut[m.id]=0;delete SYS.cur[m.id];sysSave();toast('Linked! Your chats are syncing.');synSoon(200);if(typeof refreshTop==='function')refreshTop()}
+  const cnt=L.filter(x=>fresh(x)&&(x.id===DEVID?ROLE(m.id)!=='l':x.data.r!=='l')).length;
+  const on=ROLE(m.id)==='f'&&cnt>=2;if(!!DB.mirror[m.id]!==on){DB.mirror[m.id]=on;synSoon(300)}
+  if(Date.now()-(mine.data.ts||0)>36e5||mine.data.r!==ROLE(m.id)||mine.data.since==null)await devPut(DEVID);
+  save();return}
+ if(DB.devReg[m.id]){delete DB.devReg[m.id];delete DB.role[m.id];save();return devForceOut('You were logged out from another device')}
+ const act=L.filter(fresh);
  if(act.length<2){if(await devPut(DEVID)){DB.devReg[m.id]=1;save()}return}
  const md=modal(`<h3>Device limit reached</h3><p>Your account is already logged in on 2 devices. Log out one of them to use Gramly here.</p><div class="fl">${act.map(x=>`<div class="row" style="padding:8px 0"><div class="gr"><b>${esc(x.data.n||'Device')}</b><small>Last active ${ago(x.data.ts||0,1)}</small></div><button class="btn sm sec" data-did="${esc(x.id)}">Log out</button></div>`).join('')}</div><div class="bt"><button data-did="">Log out here</button></div>`);
  md.addEventListener('click',async e=>{const b=e.target.closest('[data-did]');if(!b)return;const id=b.dataset.did;if(!id){md.remove();return devForceOut()}b.disabled=true;await devPut(id,true);if(await devPut(DEVID)){DB.devReg[m.id]=1;save()}md.remove();toast('Logged out the other device')})}catch(e){}}
-SP.dev=()=>`<div class="sec-s" style="padding-top:12px">You can be logged in on up to 2 devices.</div><button class="sr" data-a="devqr">${ic('plus',0,24)}<div class="gr">Link a new device<small>Show a QR code to log in on another phone</small></div></button><div id="devl"><div class="sec-s">Loading…</div></div>`;
+SP.dev=()=>{const full=!lim();return `<div class="sec-s" style="padding-top:12px">You can be logged in on up to 2 devices.${full?' To add another phone, log in there with your password, open Settings, tap Link this device, then scan its code here.':' This phone is not linked yet.'}</div>${full?`<button class="sr" data-a="lnkscan">${ic('cam',0,24)}<div class="gr">Scan QR code<small>Scan the code shown on your other phone</small></div></button>`:`<button class="sr" data-a="openlnk">${ic('lock',0,24)}<div class="gr">Link this device<small>Show a QR code for your main phone to scan</small></div></button>`}<div id="devl"><div class="sec-s">Loading…</div></div>`};
 async function devPage(){const el=$('#devl');if(!el)return;const L=await devList();if(!$('#devl'))return;if(!L){$('#devl').innerHTML='<div class="sec-s">Could not load devices. Check your connection.</div>';return}
- $('#devl').innerHTML=L.map(x=>`<div class="row" style="padding:10px 16px"><div class="gr"><b>${esc(x.data.n||'Device')}${x.id===DEVID?' · This device':''}</b><small>Last active ${ago(x.data.ts||0,1)}</small></div>${x.id===DEVID?'':`<button class="btn sm sec" data-a="devout" data-id="${esc(x.id)}">Log out</button>`}</div>`).join('')||'<div class="sec-s">No devices yet.</div>'}
+ $('#devl').innerHTML=L.map(x=>`<div class="row" style="padding:10px 16px"><div class="gr"><b>${esc(x.data.n||'Device')}${x.id===DEVID?' · This device':''}${x.data.r==='l'?' · Not linked':''}</b><small>Last active ${ago(x.data.ts||0,1)}</small></div>${x.id===DEVID?'':`<button class="btn sm sec" data-a="devout" data-id="${esc(x.id)}">Log out</button>`}</div>`).join('')||'<div class="sec-s">No devices yet.</div>'}
+
+TITLES.lnk=()=>'Link this device';
+SP.lnk=()=>`<div style="padding:16px;text-align:center"><div class="sub" style="margin:0 0 12px">On your main phone open <b>Settings → Devices → Scan QR code</b> and scan this code.</div><div id="lnkq" style="background:#fff;padding:12px;border-radius:16px;margin:auto;width:min(80vw,300px);min-height:200px"></div><p class="sub" id="lnkt" style="margin:12px 0 0">Valid for 5:00</p><button class="btn sec" data-a="lnknew" style="margin-top:12px">New code</button></div><div class="sec-s" style="padding-top:4px">After your main phone scans the code, your chats are copied here and both phones work together.</div><button class="sr" data-a="lnkotp">${ic('at',0,24)}<div class="gr">Verify with an email code<small>Use messages here without old chats</small></div></button>`;
+let LNK={iv:0,n:'',e:0};
+function lnkParse(h){const m=/[#&]lnk=([A-Za-z0-9_-]+)/.exec(h||'');if(!m)return null;try{const t=m[1].replace(/-/g,'+').replace(/_/g,'/');const o=JSON.parse(decodeURIComponent(escape(atob(t+'='.repeat((4-t.length%4)%4)))));return o&&o.u&&o.d&&o.n&&o.e?o:null}catch(e){return null}}
+function lnkStart(){const el=$('#lnkq');if(!el)return;const m=me();LNK.n=Math.random().toString(36).slice(2,10);LNK.e=Date.now()+300000;el.style.opacity='';
+ const url=location.origin+location.pathname+'#lnk='+b64u(JSON.stringify({u:m.id,d:DEVID,n:LNK.n,e:LNK.e}));
+ const q=qrcode(0,'L');q.addData(url);q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});
+ clearInterval(LNK.iv);let tk=0;LNK.iv=setInterval(()=>{const t=$('#lnkt');if(!t||!el.isConnected){clearInterval(LNK.iv);return}const left=Math.max(0,Math.round((LNK.e-Date.now())/1000));
+  t.textContent=left?'Valid for '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Expired. Tap New code.';if(!left)el.style.opacity='.25';
+  if(++tk%3===0&&left)devCheck().then(()=>{if(!lim()){clearInterval(LNK.iv);popPage()}})},1000)}
+ACT.lnknew=()=>lnkStart();
+ACT.openlnk=()=>openSP('lnk');
+async function lnkApprove(p){const m=me();if(!m)return;if(lim())return toast(LIMMSG);if(p.u!==m.id)return toast('This code belongs to a different account');if(Date.now()>p.e)return toast('This code has expired. Make a new one.');if(p.d===DEVID)return toast('This is the same phone');
+ const L=await devList();if(!L)return toast("Can't reach the server. Check your internet.");const row=L.find(x=>x.id===p.d);if(!row)return toast('That phone is not logged in to your account');
+ if(!await devPutRaw(p.d,Object.assign({},row.data,{r:'f',ap:p.n,ts:row.data.ts})))return toast('Could not link. Try again.');
+ DB.mirror=DB.mirror||{};DB.mirror[m.id]=true;save();synSoon(200);toast('Linked! Your chats are copying to '+(row.data.n||'the other phone'))}
+ACT.lnkotp=async()=>{const m=me();const em=((m.ae&&!isSynAe(m.ae)?m.ae:m.email)||'').toLowerCase();if(!mailRe.test(em))return toast('No email found for this account');
+ try{await sbOtp(em)}catch(e){return toast(e.message)}
+ for(let i=0;i<4;i++){const r=await ask('Verify with an email code',[{ph:'6-digit code',max:8}],'Verify','Code sent to '+em+'. Old chats will not appear on this phone.');if(!r)return;
+  let s2;try{s2=await sbVerifyAny(em,r[0].trim())}catch(e){toast(e.message);continue}
+  if(!s2.user||s2.user.id!==m.id)return toast('This code is for a different account');
+  DB.tok[m.id]=tokOf(s2);DB.role[m.id]='f';DB.cut[m.id]=Date.now();delete SYS.cur[m.id];sysSave();await devPut(DEVID);save();synSoon(200);toast('Verified. Messages are on. Old chats will not appear here.');popPage();return}};
+async function scanQR(hint,sub,onCode){if(!('BarcodeDetector' in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Scanner not supported here. Scan the code with your phone camera app and tap the link.');
+ let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return toast('Camera is blocked. Allow the camera for this site in Chrome, or scan with your phone camera app.')}
+ const md=document.createElement('div');md.className='qrfs';md.innerHTML=`<video id="qrv" playsinline muted></video><div class="qrfr"></div><button class="qrx" data-r="1" aria-label="Close">${ic('x',0,26)}</button><div class="qrh">${esc(hint)}<small>${esc(sub)}</small></div>`;$('#layer').append(md);
+ const v=$('#qrv',md);v.srcObject=st;v.play().catch(()=>{});let stop=0;const end=()=>{stop=1;st.getTracks().forEach(t=>t.stop());md.remove()};
+ md.addEventListener('click',e=>{if(e.target.closest('[data-r]'))end()});
+ const det=new BarcodeDetector({formats:['qr_code']});
+ const loop=async()=>{if(stop||!md.isConnected)return end();try{const r=await det.detect(v);for(const x of r){if(onCode(x.rawValue||'')){end();return}}}catch(e){}setTimeout(loop,250)};loop()}
+ACT.lnkscan=()=>scanQR('Scan the code shown on your other phone','Other phone: Settings → Link this device',raw=>{const p=lnkParse(raw.includes('#')?'#'+raw.split('#')[1]:'');if(p){lnkApprove(p);return true}return false});
+let LNKP=lnkParse(location.hash);if(LNKP)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 ACT.devout=async el=>{if(!await confirmM('Log out this device?','It will be logged out the next time it is online.','Log out',true))return;await devPut(el.dataset.id,true);toast('Device logged out');devPage()};
 SP.bkp=()=>`<div class="sec-s" style="padding-top:12px">Save your chats to a file, protected by a password you choose. After resetting your password or switching phones, restore them from the file. Keep the file and the password safe: nobody can recover them for you.</div><button class="sr" data-a="bkpout">${ic('archive',0,24)}<div class="gr">Save backup file</div></button><button class="sr" data-a="bkpin">${ic('plus',0,24)}<div class="gr">Restore from backup file</div></button><input type="file" id="bkpF" accept=".gbk,.json,application/json" hidden>`;
 ACT.bkpout=async()=>{const m=me();const p=await askNew('Backup password','Choose a backup password (6+ characters)',/^.{6,60}$/,'Use at least 6 characters');if(!p)return;
@@ -1590,4 +1683,5 @@ SP.notif=()=>{const on=!!(DB.push&&DB.push.on)&&(!pushSupported()||Notification.
 ACT.pushsw=async()=>{if(DB.push&&DB.push.on)await pushDisable();else await pushEnable();refreshTop()};
 ACT.pushtest=async()=>{try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('Gramly',{body:'Notifications are working 🎉',icon:'./icon-192.png',tag:'test'})}catch(e){toast("Couldn't show a notification")}};
 
+['svreply','svqa','svemo','svshare','cpost','creply','shgo','vcall','gnew','newmsg','csend','cimg','ccam','cfile','crec','mreply'].forEach(k=>{const f=ACT[k];if(f)ACT[k]=(el,e)=>lim()?toast(LIMMSG):f(el,e)});
 window.__gramly=1;
