@@ -536,7 +536,8 @@ function activeStories(id){const m=me(),u=U(id);if(!u||!m)return[];return DB.sto
 function storyState(id){const its=activeStories(id);if(!its.length)return '';const seen=DB.seen[me().id]||[];const un=its.filter(s=>!seen.includes(s.id));if(!un.length)return 'r2';return un.some(s=>s.aud==='cf')?'r3':'r1'}
 const mtCss=(o,v)=>{const m=o&&o.mt;if(!m)return '';return `transform:translate(${m.x}%,${m.y}%) scale(${m.s});`+(v&&m.f==='contain'?'object-fit:contain;':'')};
 const mtCls=o=>o&&o.mt&&o.mt.f==='contain'?' ct':'';
-const bgHTML=it=>it.art!=null?`<div class="bgi${mtCls(it)}" style="background-image:url(${art(it.art)});${mtCss(it)}"></div>`:it.src?`<div class="bgi${mtCls(it)}" style="background-image:url(${it.src});${mtCss(it)}"></div>`:`<div class="bgi" style="background:${it.bg||BGS[0]}"></div>`;
+const ddH=it=>it.dd?`<img class="ddl" src="${it.dd}" alt="">`:'';
+const bgHTML=it=>ddH(it)+(it.art!=null?`<div class="bgi${mtCls(it)}" style="background-image:url(${art(it.art)});${mtCss(it)}"></div>`:it.src?`<div class="bgi${mtCls(it)}" style="background-image:url(${it.src});${mtCss(it)}"></div>`:`<div class="bgi" style="background:${it.bg||BGS[0]}"></div>`);
 const seenCount=it=>Object.keys((DB.sv||{})[it.id]||{}).length;const isOn=u=>!!(u&&u.lastSeen&&Date.now()-u.lastSeen<150000);
 const stkPos=s=>s.x!=null?` style="left:${s.x}%;top:${s.y}%;transform:translate(-50%,-50%) rotate(${s.r||0}deg) scale(${s.z||1})"`:'';
 function stkHTML(it,m,edit){const h=stkHTML0(it,m);return edit?h.replace(/ data-(a|enter)="[^"]*"/g,''):h}
@@ -545,8 +546,17 @@ function stkHTML0(it,m){return(it.stk||[]).map((s,i)=>{
   return `<div class="stk poll" data-si="${i}"${stkPos(s)}><div class="q">${esc(s.q)}</div><div class="o">${['a','b'].map(k=>{const pc=Math.round((k==='a'?A:B)/tot*100);return `<button data-a="svpoll" data-i="${i}" data-v="${k}">${mine?`<i style="width:${pc}%"></i><span style="position:relative">${esc(s[k])} ${pc}%${mine===k?' ✓':''}</span>`:esc(s[k])}</button>`}).join('')}</div></div>`}
  if(s.k==='music')return `<div class="stk mus" data-a="svmus" data-si="${i}"${stkPos(s)}>${ic('music',0,18)}<span>${esc(s.name)}</span></div>`;
  if(s.k==='loc')return `<div class="stk loc" data-si="${i}"${stkPos(s)}>${ic('pin',0,16)} ${esc(s.name)}</div>`;
+ if(s.k==='emo')return `<div class="stk emo" data-si="${i}"${stkPos(s)}>${s.e}</div>`;
+ if(s.k==='time')return `<div class="stk tim" data-si="${i}"${stkPos(s)}>${esc(s.t)}</div>`;
+ if(s.k==='ment')return `<div class="stk ment" data-si="${i}"${stkPos(s)}>@${esc(s.name)}</div>`;
+ if(s.k==='tag')return `<div class="stk ment" data-si="${i}"${stkPos(s)}>#${esc(s.name)}</div>`;
+ if(s.k==='cd'){const L=s.end-Date.now();const t=L<=0?'Ended':L>864e5?Math.ceil(L/864e5)+' days left':Math.floor(L/36e5)+'h '+Math.floor(L%36e5/6e4)+'m left';return `<div class="stk cdn" data-si="${i}"${stkPos(s)}><small>${esc(s.title)}</small><b>${t}</b></div>`}
+ if(s.k==='img')return `<div class="stk pim sh-${s.shape||'rect'}" data-si="${i}"${stkPos(s)}><div style="background-image:url(${s.src})"></div></div>`;
  if(s.k==='q')return `<div class="stk qa" data-si="${i}"${stkPos(s)}><div>${esc(s.text)}</div><input class="qin" data-enter="svqa" data-i="${i}" placeholder="Type something…" maxlength="120" autocomplete="off"></div>`;return ''}).join('')}
-const txtsHTML=it=>(it.txts||[]).map((t,i)=>`<div class="sctx" data-ti="${i}" style="left:${t.x}%;top:${t.y}%;font-size:${(t.sz*100).toFixed(2)}cqw;color:${t.c||'#fff'};transform:translate(-50%,-50%) rotate(${t.r||0}deg)">${esc(t.t)}</div>`).join('');
+const TSN=['Classic','Label','Colour label','Outline','Neon','Typewriter','Serif','Bold caps'];
+const tFg=c=>{const h=(c||'#fff').replace('#','');const n=parseInt(h.length===3?h.split('').map(x=>x+x).join(''):h,16)||16777215;const l=((n>>16)&255)*.3+((n>>8)&255)*.59+(n&255)*.11;return l>150?'#000':'#fff'};
+const tVar=d=>`--tc:${d.c||'#fff'};--tf:${tFg(d.c)}`;
+const txtsHTML=it=>(it.txts||[]).map((t,i)=>`<div class="sctx ts${t.st||0}" data-ti="${i}" style="left:${t.x}%;top:${t.y}%;font-size:${(t.sz*100).toFixed(2)}cqw;color:${t.c||'#fff'};${tVar(t)};transform:translate(-50%,-50%) rotate(${t.r||0}deg)">${esc(t.t)}</div>`).join('');
 let ST=null;
 function openStories(uids,startUid,opt={}){if(ST)return;const m=me();
  const groups=opt.items?[{uid:uids[0],items:opt.items,hl:1}]:uids.map(u=>({uid:u,items:activeStories(u)})).filter(g=>g.items.length);
@@ -599,23 +609,23 @@ ACT.svmact=stg(el=>{const k=el.dataset.k,{g}=ST.cur(),m=me();closeSheets();
 /* creator */
 let SCR=null;
 const FIL=[['Normal','none'],['Warm','sepia(.35) saturate(1.3)'],['Cool','hue-rotate(190deg) saturate(1.1)'],['B&W','grayscale(1)'],['Fade','contrast(.85) brightness(1.1) saturate(.8)'],['Vivid','saturate(1.6) contrast(1.1)']];
-function openStoryCreator(pre={}){if(SCR)return;const m=me();const S={bg:0,art:pre.art??null,src:pre.src??null,text:'',txts:[],sel:-1,sz:28,col:'#fff',stk:[],aud:'all',fi:0,mt:{x:0,y:0,s:1,f:'contain'},step:(pre.art!=null||pre.src)?'edit':'pick'};
+function openStoryCreator(pre={}){if(SCR)return;const m=me();const S={bg:0,art:pre.art??null,src:pre.src??null,text:'',txts:[],sel:-1,sz:28,col:'#fff',stk:[],dd:[],dc:'#ffffff',dw:.012,de:false,ts:0,aud:'all',fi:0,mt:{x:0,y:0,s:1,f:'contain'},step:(pre.art!=null||pre.src)?'edit':'pick'};
  const el=document.createElement('div');el.className='scv';$('#layer').append(el);
  const bgs=()=>S.art!=null?`background:url(${art(S.art)}) center/cover`:S.src?`background:url(${S.src}) center/cover`:`background:${BGS[S.bg]}`;
  function draw(){
-  if(S.step==='pick'){el.innerHTML=`<div class="sce"><div class="sct"><button data-a="scclose" aria-label="Close">${ic('x',0,28)}</button><b style="font-size:18px">Add to story</b><span style="width:28px"></span></div><div class="scpk2"><button class="scbig" data-a="sccam"><span>${ic('cam',0,44)}</span>Camera</button><button class="scbig sg" data-a="scphoto"><span>${ic('image',0,44)}</span>Gallery</button></div><div class="scchips"><button data-a="sctextm"><b>Aa</b> Text</button><button data-a="scmusic">${ic('music',0,18)} Music</button></div><p class="scnote">Take a photo or video, or choose one from your gallery.</p></div>`;return}
+  if(S.step==='pick'){el.innerHTML=`<div class="sce"><div class="sct"><button data-a="scclose" aria-label="Close">${ic('x',0,28)}</button><b style="font-size:18px">Add to story</b><span style="width:28px"></span></div><div class="scpk2"><button class="scbig" data-a="sccam"><span>${ic('cam',0,44)}</span>Camera</button><button class="scbig sg" data-a="scphoto"><span>${ic('image',0,44)}</span>Gallery</button></div><div class="scchips"><button data-a="sctextm"><b>Aa</b> Text</button><button data-a="scdood"><b>✎</b> Doodle</button></div><p class="scnote">Take a photo, or choose up to 6 photos from your gallery.</p></div>`;return}
   const photo=S.art!=null||S.src,mus=S.stk.find(x=>x.k==='music');
-  el.innerHTML=`<div class="sce"><div class="scc2" style="position:absolute;inset:0"><div class="scbgl${mtCls(S)}" style="${bgs()};filter:${S.src?FIL[S.fi][1]:'none'};${mtCss(S)}"></div>${txtsHTML(S)}${stkHTML(S,m,1)}</div>${(!S.txts.length&&!S.stk.length&&!photo)?'<div class="schint">Tap Aa to add text</div>':''}
+  el.innerHTML=`<div class="sce${S.dm?' dm':''}"><div class="scc2" style="position:absolute;inset:0"><div class="scbgl${mtCls(S)}" style="${bgs()};filter:${S.src?FIL[S.fi][1]:'none'};${mtCss(S)}"></div>${txtsHTML(S)}${stkHTML(S,m,1)}<canvas class="dcv${S.dm?' on':''}"></canvas></div>${S.dm?ddBar(S):''}${(!S.txts.length&&!S.stk.length&&!photo)?'<div class="schint">Tap Aa to add text</div>':''}
   <button class="scback" data-a="scback" aria-label="Back">${ic('back',0,26)}</button>
-  <div class="sctools"><button data-a="scfocus" aria-label="Text">Aa</button><button data-a="scstkm" aria-label="Stickers">😊</button><button data-a="scmusic" aria-label="Music">${ic('music',0,24)}</button>${S.src?`<button data-a="scfil" aria-label="Filter">✨</button>`:''}<button data-a="sccol" aria-label="Text colour"><i style="display:block;width:22px;height:22px;border-radius:50%;background:${S.col};border:2px solid #fff"></i></button></div>
+  <div class="sctools"><button data-a="scfocus" aria-label="Text">Aa</button>${S.txts.length?`<button data-a="scstyle" aria-label="Text style" style="font-size:13px">Aa<small style="display:block;font-size:9px">${TSN[(S.txts[S.sel>=0?S.sel:S.txts.length-1]||{}).st||0]}</small></button>`:''}<button data-a="scstkm" aria-label="Stickers">😊</button><button data-a="scdood" aria-label="Doodle">✎</button>${S.multi&&S.multi.length>1?`<button data-a="sclay" aria-label="Layout">▦</button>`:''}${S.src?`<button data-a="scfil" aria-label="Filter">✨</button>`:''}<button data-a="sccol" aria-label="Text colour"><i style="display:block;width:22px;height:22px;border-radius:50%;background:${S.col};border:2px solid #fff"></i></button></div>
   ${photo?'':`<div class="scsw">${BGS.map((b,i)=>`<span class="swt ${S.bg===i?'on':''}" data-a="scbg" data-i="${i}" style="background:${b}"></span>`).join('')}${[3,9,15,21,27,33].map(a=>`<span class="swt ${S.art===a?'on':''}" data-a="scart" data-i="${a}" style="background-image:url(${art(a)})"></span>`).join('')}</div>`}
-  ${S.src&&S.fi?`<div class="scfn">${FIL[S.fi][0]}</div>`:''}
+  ${S.src&&S.fi?`<div class="scfn">${FIL[S.fi][0]}</div>`:''}${S.slides&&S.slides.length>1?`<div class="scfn" style="top:60px">Slideshow · ${S.slides.length} photos</div>`:''}
   <div class="scbot"><button class="pill" data-a="scgo" data-v="all"><span class="pav">${av(m,26)}</span>Your stories</button><button class="pill" data-a="scgo" data-v="cf"><span class="cfg">★</span>Close Friends</button><button class="gobtn" data-a="scgo" data-v="${S.aud}" aria-label="Share">${ic('chev',0,24)}</button></div></div>`;
-  gestures(el,S);bgGestures(el,S)}
+  gestures(el,S);bgGestures(el,S);ddInit(el,S)}
  const onKey=e=>{if(e.key==='Escape'&&!$('.sw:not(.out)')&&!$('.md'))SCR&&SCR.close()};document.addEventListener('keydown',onKey);
  SCR={S,el,draw,close(){document.removeEventListener('keydown',onKey);el.remove();SCR=null}};draw()}
 ACT.scclose=()=>SCR&&SCR.close();
-async function addTxt(){const S=SCR.S;const r=await ask('Add text',[{ph:'Type something…',max:120,area:1}],'Add');if(!r||!r[0].trim()||!SCR)return;S.txts.push({t:r[0].trim(),x:50,y:[45,28,62,18,72][S.txts.length%5],sz:.075,r:0,c:S.col});S.sel=S.txts.length-1;SCR.draw()}
+async function addTxt(){const S=SCR.S;const r=await ask('Add text',[{ph:'Type something…',max:120,area:1}],'Add');if(!r||!r[0].trim()||!SCR)return;S.txts.push({t:r[0].trim(),x:50,y:[45,28,62,18,72][S.txts.length%5],sz:.075,r:0,c:S.col,st:S.ts||0});S.sel=S.txts.length-1;SCR.draw()}
 async function editTxt(i){const S=SCR.S,t=S.txts[i];const r=await ask('Edit text',[{ph:'Text',val:t.t,max:120,area:1}],'Save','Leave it empty to delete this text.');if(!r||!SCR)return;if(!r[0].trim()){S.txts.splice(i,1);S.sel=-1}else t.t=r[0].trim();SCR.draw()}
 function stkMenu(i){const S=SCR.S,s=S.stk[i];if(!s)return;sheet(()=>`<div class="sh-t">${s.k==='music'?'Music':'Sticker'}</div>${s.k==='music'?`<button class="li" data-a="scmusic">${ic('music',0,22)}<div class="gr">Change song</div></button>`:''}<button class="li" data-a="scstkdel" data-i="${i}">${ic('trash',0,22)}<div class="gr" style="color:var(--red)">Remove</div></button>`)}
 ACT.scstkdel=el=>{const S=SCR.S;const s=S.stk[+el.dataset.i];if(s&&s.k==='music')previewAudio(null);S.stk.splice(+el.dataset.i,1);closeSheets();SCR.draw()};
@@ -623,7 +633,7 @@ function bgGestures(root,S){const box=$('.scc2',root);if(!box||!(S.src||S.art!=n
  const el=()=>$('.scbgl',root);
  const ap=()=>{const e=el();if(!e)return;e.style.transform=`translate(${S.mt.x}%,${S.mt.y}%) scale(${S.mt.s})`;e.classList.toggle('ct',S.mt.f==='contain')};
  const st=()=>{const pts=[...P.values()];g={x:S.mt.x,y:S.mt.y,s:S.mt.s,p0:pts.map(p=>({x:p.x,y:p.y}))}};
- box.addEventListener('pointerdown',e=>{if(e.target.closest('.sctx,.stk'))return;try{box.setPointerCapture(e.pointerId)}catch(_){}if(!P.size){moved=0;t0=Date.now()}P.set(e.pointerId,{x:e.clientX,y:e.clientY});st()});
+ box.addEventListener('pointerdown',e=>{if(e.target.closest('.sctx,.stk,.dcv.on'))return;try{box.setPointerCapture(e.pointerId)}catch(_){}if(!P.size){moved=0;t0=Date.now()}P.set(e.pointerId,{x:e.clientX,y:e.clientY});st()});
  box.addEventListener('pointermove',e=>{if(!g||!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});const pts=[...P.values()],R=box.getBoundingClientRect();
   if(pts.length===1){const dx=pts[0].x-g.p0[0].x,dy=pts[0].y-g.p0[0].y;moved=Math.max(moved,Math.hypot(dx,dy));S.mt.x=Math.max(-120,Math.min(120,g.x+dx/R.width*100));S.mt.y=Math.max(-120,Math.min(120,g.y+dy/R.height*100))}
   else if(pts.length>=2&&g.p0.length>=2){moved=99;const a=g.p0,b=pts;const d0=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1,d1=Math.hypot(b[0].x-b[1].x,b[0].y-b[1].y)||1;S.mt.s=Math.max(.4,Math.min(6,g.s*d1/d0));const mx=(b[0].x+b[1].x)/2-(a[0].x+a[1].x)/2,my=(b[0].y+b[1].y)/2-(a[0].y+a[1].y)/2;S.mt.x=Math.max(-120,Math.min(120,g.x+mx/R.width*100));S.mt.y=Math.max(-120,Math.min(120,g.y+my/R.height*100))}
@@ -635,7 +645,7 @@ function gestures(root,S){
  const box=$('.scc2',root);if(!box)return;const P=new Map();let tgt=null,g=null,moved=0,t0=0;
  const item=e=>e.target.closest('.sctx,.stk');
  const data=n=>n.classList.contains('sctx')?S.txts[+n.dataset.ti]:S.stk[+n.dataset.si];
- const apply=(n,d)=>{if(n.classList.contains('sctx'))n.style.cssText=`left:${d.x}%;top:${d.y}%;font-size:${(d.sz*100).toFixed(2)}cqw;color:${d.c||'#fff'};transform:translate(-50%,-50%) rotate(${d.r||0}deg)`;else n.style.cssText=`left:${d.x}%;top:${d.y}%;transform:translate(-50%,-50%) rotate(${d.r||0}deg) scale(${d.z||1})`};
+ const apply=(n,d)=>{if(n.classList.contains('sctx'))n.style.cssText=`left:${d.x}%;top:${d.y}%;font-size:${(d.sz*100).toFixed(2)}cqw;color:${d.c||'#fff'};${tVar(d)};transform:translate(-50%,-50%) rotate(${d.r||0}deg)`;else n.style.cssText=`left:${d.x}%;top:${d.y}%;transform:translate(-50%,-50%) rotate(${d.r||0}deg) scale(${d.z||1})`};
  const start=()=>{const d=data(tgt);if(d.x==null){const R=box.getBoundingClientRect(),B=tgt.getBoundingClientRect();d.x=(B.left+B.width/2-R.left)/R.width*100;d.y=(B.top+B.height/2-R.top)/R.height*100}
   const pts=[...P.values()];g={d,x:d.x,y:d.y,r:d.r||0,sz:d.sz,z:d.z||1,p0:pts.map(p=>({x:p.x,y:p.y}))}};
  box.addEventListener('pointerdown',e=>{const n=item(e);if(!n&&!tgt)return;if(n&&!tgt){tgt=n;moved=0;t0=Date.now()}if(!tgt)return;e.preventDefault();try{box.setPointerCapture(e.pointerId)}catch(_){}P.set(e.pointerId,{x:e.clientX,y:e.clientY});start()});
@@ -650,27 +660,59 @@ function gestures(root,S){
 const scd=()=>{SCR.draw()};
 ACT.scbg=el=>{const S=SCR.S;S.bg=+el.dataset.i;S.art=null;S.src=null;scd()};
 ACT.scart=el=>{SCR.S.art=+el.dataset.i;SCR.S.src=null;scd()};
-ACT.scphoto=()=>{const f=$('#galIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file||!SCR)return;if(file.type.startsWith('video/')){const v=await vidMake(file,15);if(!v||!SCR)return;const S=SCR.S;S.src=v.poster;S.vblob=v.blob;S.vdur=v.dur;S.art=null;S.fi=0;S.step='edit';scd();return}try{const x=await scaleImg(await rdURL(file),900);if(x&&SCR){const S=SCR.S;S.vblob=null;S.src=x;S.art=null;S.vblob=null;S.step='edit';scd()}}catch(e){toast("Couldn't read that photo")}};f.click()};
+ACT.scphoto=()=>{const f=$('#galIn');f.value='';f.multiple=true;f.onchange=async()=>{const fl=[...f.files];if(!fl.length||!SCR)return;const file=fl[0];if(file.type.startsWith('video/')){const v=await vidMake(file,15);if(!v||!SCR)return;const S=SCR.S;S.src=v.poster;S.vblob=v.blob;S.vdur=v.dur;S.art=null;S.fi=0;S.multi=null;S.slides=null;S.step='edit';scd();return}
+ try{const out=[];for(const x of fl.filter(q=>q.type.startsWith('image/')).slice(0,6)){const y=await scaleImg(await rdURL(x),900);if(y)out.push(y)}if(!out.length||!SCR)return;const S=SCR.S;S.vblob=null;S.art=null;S.src=out[0];S.step='edit';S.multi=out.length>1?out:null;S.slides=null;if(out.length>1){scd();ACT.sclay()}else scd()}catch(e){toast("Couldn't read that photo")}};f.click()};
+const LAYS={v2:[[0,0,1,.5],[0,.5,1,.5]],h2:[[0,0,.5,1],[.5,0,.5,1]],t3:[[0,0,1,.5],[0,.5,.5,.5],[.5,.5,.5,.5]],v3:[[0,0,1,1/3],[0,1/3,1,1/3],[0,2/3,1,1/3]],g4:[[0,0,.5,.5],[.5,0,.5,.5],[0,.5,.5,.5],[.5,.5,.5,.5]],g6:[[0,0,.5,1/3],[.5,0,.5,1/3],[0,1/3,.5,1/3],[.5,1/3,.5,1/3],[0,2/3,.5,1/3],[.5,2/3,.5,1/3]]};
+const LAYN={v2:'2 stacked',h2:'2 side by side',t3:'3 photos',v3:'3 rows',g4:'4 grid',g6:'6 grid'};
+function bakeCollage(srcs,lay){return new Promise(res=>{const R=LAYS[lay],W=1080,H=1920,g=10,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#111';x.fillRect(0,0,W,H);let n=0;R.forEach((r,i)=>{const im=new Image();im.onload=()=>{const bx=r[0]*W+g/2,by=r[1]*H+g/2,bw=r[2]*W-g,bh=r[3]*H-g,k=Math.max(bw/im.width,bh/im.height),w=im.width*k,h=im.height*k;x.save();x.beginPath();x.rect(bx,by,bw,bh);x.clip();x.drawImage(im,bx+(bw-w)/2,by+(bh-h)/2,w,h);x.restore();if(++n===R.length)res(c.toDataURL('image/jpeg',.85))};im.onerror=()=>{if(++n===R.length)res(c.toDataURL('image/jpeg',.85))};im.src=srcs[i%srcs.length]})})}
+ACT.sclay=()=>{const S=SCR.S;if(!S.multi)return;const n=S.multi.length;const opts=n===2?['v2','h2']:n===3?['t3','v3']:n===4?['g4']:['g6'];sheet(()=>`<div class="sh-t">${n} photos</div><button class="li" data-a="sclayg" data-k="slide">${ic('play',0,22)}<div class="gr">Slideshow<small>One after another, ${n} slides</small></div></button>${opts.map(k=>`<button class="li" data-a="sclayg" data-k="${k}">${ic('grid',0,22)}<div class="gr">Collage · ${LAYN[k]}<small>All photos in one story</small></div></button>`).join('')}`)};
+ACT.sclayg=async el=>{const S=SCR.S,k=el.dataset.k;closeSheets();if(!S.multi)return;if(k==='slide'){S.src=S.multi[0];S.slides=S.multi.slice();S.mt={x:0,y:0,s:1,f:'contain'};S.fi=0;scd();return}
+ const x=await bakeCollage(S.multi,k);if(!SCR)return;S.src=x;S.slides=null;S.mt={x:0,y:0,s:1,f:'cover'};S.fi=0;scd()};
+
 ACT.sccam=()=>{const f=$('#camIn');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file||!SCR)return;try{const x=await scaleImg(await rdURL(file),900);if(x){const S=SCR.S;S.vblob=null;S.src=x;S.art=null;S.step='edit';scd()}}catch(e){toast("Couldn't read that photo")}};f.click()};
 ACT.sctextm=()=>{SCR.S.step='edit';scd();addTxt()};
 ACT.scback=()=>{const S=SCR.S;S.vblob=null;if(S.src||S.art!=null){S.src=null;S.art=null;S.step='pick';S.fi=0;scd()}else{S.step='pick';scd()}};
 ACT.scfocus=()=>addTxt();
+ACT.scstyle=()=>{const S=SCR.S;const t=S.txts[S.sel>=0?S.sel:S.txts.length-1];if(!t)return;t.st=((t.st||0)+1)%TSN.length;S.ts=t.st;scd()};
+const DCOL=['#ffffff','#000000','#ff3b5c','#ffd54a','#34d27b','#2ea8ff','#b05cff'];
+const ddBar=S=>`<div class="ddbar"><div class="ddr">${DCOL.map(c=>`<span class="ddc ${S.dc===c&&!S.de?'on':''}" data-a="ddcol" data-c="${c}" style="background:${c}"></span>`).join('')}</div><div class="ddr"><button data-a="ddsz" data-w=".006"><i style="width:6px;height:6px"></i></button><button data-a="ddsz" data-w=".012"><i style="width:12px;height:12px"></i></button><button data-a="ddsz" data-w=".026"><i style="width:20px;height:20px"></i></button><button data-a="ddera" class="${S.de?'on':''}">Eraser</button><button data-a="ddundo">Undo</button><button data-a="dddone" class="ddok">Done</button></div></div>`;
+function ddRender(cv,S){const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);x.lineCap='round';x.lineJoin='round';for(const t of S.dd){if(!t.p.length)continue;x.globalCompositeOperation=t.e?'destination-out':'source-over';x.strokeStyle=t.c;x.fillStyle=t.c;x.lineWidth=t.w*cv.width;if(t.p.length===1){x.beginPath();x.arc(t.p[0][0]*cv.width,t.p[0][1]*cv.height,t.w*cv.width/2,0,7);x.fill();continue}x.beginPath();t.p.forEach((q,i)=>{const X=q[0]*cv.width,Y=q[1]*cv.height;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()}x.globalCompositeOperation='source-over'}
+function ddInit(el,S){const cv=$('.dcv',el);if(!cv)return;const R=cv.getBoundingClientRect();cv.width=Math.max(2,Math.round(R.width*2));cv.height=Math.max(2,Math.round(R.height*2));S.dar=R.width/Math.max(1,R.height);ddRender(cv,S);if(!S.dm)return;let cur=null;
+ const pt=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+ cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}cur={c:S.dc,w:S.dw,e:S.de,p:[pt(e)]};S.dd.push(cur);ddRender(cv,S)});
+ cv.addEventListener('pointermove',e=>{if(!cur)return;cur.p.push(pt(e));ddRender(cv,S)});
+ const up=()=>{cur=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up)}
+function ddBake(S){if(!S.dd.some(t=>!t.e&&t.p.length))return undefined;const c=document.createElement('canvas');c.width=540;c.height=Math.round(540/(S.dar||.5));ddRender(c,S);return c.toDataURL('image/png')}
+ACT.scdood=()=>{const S=SCR.S;S.step='edit';S.dm=true;S.de=false;scd()};
+ACT.dddone=()=>{SCR.S.dm=false;scd()};
+ACT.ddcol=el=>{const S=SCR.S;S.dc=el.dataset.c;S.de=false;scd()};
+ACT.ddsz=el=>{SCR.S.dw=+el.dataset.w;toast('Brush size set')};
+ACT.ddera=()=>{const S=SCR.S;S.de=!S.de;scd()};
+ACT.ddundo=()=>{const S=SCR.S;S.dd.pop();scd()};
+
 ACT.scfil=()=>{const S=SCR.S;S.fi=(S.fi+1)%FIL.length;scd();toast(FIL[S.fi][0])};
 ACT.sccol=()=>{const C=['#ffffff','#000000','#ffd54a','#ff5a7a','#7be0ff'],S=SCR.S;S.col=C[(C.indexOf(S.col)+1)%C.length];const t=S.txts[S.sel>=0?S.sel:S.txts.length-1];if(t)t.c=S.col;scd()};
 ACT.scmusx=()=>{const S=SCR.S;S.stk=S.stk.filter(x=>x.k!=='music');scd();previewAudio(null)};
 ACT.scmusic=()=>toast('Music is coming soon');
-ACT.scstkm=()=>{sheet(()=>`<div class="sh-t">Stickers</div>${[['poll','poll','Poll'],['loc','pin','Location'],['q','q','Question']].map(([k,i,l])=>`<button class="li" data-a="scstk" data-k="${k}">${ic(i,0,22)}<div class="gr">${l}</div></button>`).join('')}`)};
-ACT.scstk=async el=>{const S=SCR.S,k=el.dataset.k;closeSheets();const i=S.stk.findIndex(s=>s.k===k);if(i>-1)S.stk.splice(i,1);let r;
+ACT.scstkm=()=>{const L=[['emoji','smile','Emoji'],['img','image','Photo'],['loc','pin','Location'],['ment','at','Mention'],['tag','tag','Hashtag'],['poll','poll','Poll'],['q','q','Question'],['cd','clock','Countdown'],['time','clock','Time']];sheet(()=>`<div class="sh-t">Stickers</div><div class="shg">${L.map(([k,i,l])=>`<button data-a="${k==='emoji'?'scemom':'scstk'}" data-k="${k}">${ic(i,0,26)}<span>${l}</span></button>`).join('')}</div>`)};
+const EMOS=['😀','😂','😍','🥰','😎','🤩','😭','😡','👍','🙏','👏','🔥','❤️','💯','🎉','✨','🌹','🌈','☀️','🌙','⭐','🍕','🎂','☕','🎵','📍','💪','👀','🤝','🥳','😴','🤔'];
+ACT.scemom=()=>{sheet(()=>`<div class="sh-t">Emoji</div><div class="emg">${EMOS.map(e=>`<button data-a="scemo" data-e="${e}">${e}</button>`).join('')}</div>`)};
+
+ACT.scstk=async el=>{const S=SCR.S,k=el.dataset.k;closeSheets();const MULTI=['emo','img','ment','tag','time'];const i=S.stk.findIndex(s=>s.k===k);if(i>-1&&!MULTI.includes(k))S.stk.splice(i,1);let r;const P0={x:50,y:42+rnd(16),z:1};
  if(k==='poll'){r=await ask('Poll',[{ph:'Ask a question…',max:60},{ph:'Option A',max:20},{ph:'Option B',max:20}],'Add');if(r&&r[0])S.stk.push({k,q:r[0],a:r[1]||'Yes',b:r[2]||'No',v:{}})}
  else if(k==='loc'){r=await ask('Location',[{ph:'Add a location',max:40}],'Add');if(r&&r[0])S.stk.push({k,name:r[0]})}
- else{r=await ask('Question',[{ph:'Ask me anything',max:60}],'Add');if(r&&r[0])S.stk.push({k,text:r[0]})}
- SCR&&SCR.draw()};
+  else if(k==='time'){const d=new Date();S.stk.push(Object.assign({k,t:d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})},P0))}
+  else if(k==='ment'||k==='tag'){r=await ask(k==='ment'?'Mention':'Hashtag',[{ph:k==='ment'?'username':'hashtag',max:30}],'Add');const v=r&&r[0].replace(/^[@#]/,'').trim();if(v)S.stk.push(Object.assign({k,name:v},P0))}
+  else if(k==='cd'){r=await ask('Countdown',[{ph:'Name (e.g. Party)',max:30},{ph:'Hours from now (e.g. 24)',max:4}],'Add');if(r&&r[0]){const h=Math.max(1,Math.min(720,parseInt(r[1])||24));S.stk.push(Object.assign({k,title:r[0],end:Date.now()+h*36e5},P0))}}
+  else if(k==='img'){pickImages(false,360,([x])=>{if(!SCR||!x)return;sheet(()=>`<div class="sh-t">Photo shape</div><div class="shg">${['rect','round','circle','heart','star','diamond'].map(sh=>`<button data-a="scimg" data-sh="${sh}"><span class="pim sh-${sh}" style="position:static;display:block"><div style="background-image:url(${x})"></div></span></button>`).join('')}</div>`);SCR.pendImg=x});return}
+  else{r=await ask('Question',[{ph:'Ask me anything',max:60}],'Add');if(r&&r[0])S.stk.push({k,text:r[0]})}
+ {const l=S.stk[S.stk.length-1];if(l&&l.x==null){l.x=50;l.y=45;l.z=1}}SCR&&SCR.draw()};
 ACT.scmus=el=>{const S=SCR.S;S.stk=S.stk.filter(x=>x.k!=='music');S.stk.push({k:'music',name:el.dataset.n});if(S.step==='pick')S.step='edit';closeSheets();scd();previewAudio('m:'+el.dataset.n)};
 const bakeImg=(src,f)=>new Promise(r=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1080/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext('2d');x.filter=f;x.drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.72))};i.onerror=()=>r(src);i.src=src});
-ACT.scgo=async el=>{const S=SCR.S,m=me();S.aud=el.dataset.v==='cf'?'cf':'all';if(S.art==null&&!S.src&&!S.text&&!S.txts.length&&!S.stk.length)return toast('Add text, a photo or a sticker first');
+ACT.scgo=async el=>{const S=SCR.S,m=me();S.ddURL=ddBake(S);S.aud=el.dataset.v==='cf'?'cf':'all';if(S.art==null&&!S.src&&!S.text&&!S.txts.length&&!S.stk.length&&!S.dd.length)return toast('Add text, a photo or a sticker first');
  let src=S.src,vid=null;if(S.vblob&&S.src){vid=await vidUpload(S.vblob);if(!vid)return}else if(src&&S.fi)src=await bakeImg(src,FIL[S.fi][1]);if(!SCR)return;
- DB.stories.push({id:rid(),uid:m.id,ts:Date.now(),bg:BGS[S.bg],art:S.art,src,mt:(S.mt&&(S.src||S.art!=null))?{x:+S.mt.x.toFixed(1),y:+S.mt.y.toFixed(1),s:+S.mt.s.toFixed(3),f:S.mt.f}:undefined,vid:vid||undefined,dur:vid?S.vdur:undefined,text:S.text,sz:S.sz,col:S.col,txts:S.txts.map(t=>({t:t.t,x:+t.x.toFixed(1),y:+t.y.toFixed(1),sz:+t.sz.toFixed(4),r:Math.round(t.r||0),c:t.c})),stk:S.stk,aud:S.aud,likes:[]});save();SCR.close();toast('Shared to '+(S.aud==='cf'?'Close Friends':'your story'));renderNav();if(RENDERED.home)renderHome(false,true);if(RENDERED.profile)renderProfile();
- const lim=S.aud==='cf'?DB.users.filter(u=>u.bot&&m.closeFriends.includes(u.id)):DB.users.filter(u=>u.bot);later(()=>{const b=lim[rnd(lim.length)];b&&DB.session===m.id&&addNotif(m.id,{type:'story',from:b.id})},6000)};
+ DB.stories.push({id:rid(),uid:m.id,ts:Date.now(),bg:BGS[S.bg],art:S.art,src,mt:(S.mt&&(S.src||S.art!=null))?{x:+S.mt.x.toFixed(1),y:+S.mt.y.toFixed(1),s:+S.mt.s.toFixed(3),f:S.mt.f}:undefined,vid:vid||undefined,dur:vid?S.vdur:undefined,text:S.text,sz:S.sz,col:S.col,txts:S.txts.map(t=>({t:t.t,x:+t.x.toFixed(1),y:+t.y.toFixed(1),sz:+t.sz.toFixed(4),r:Math.round(t.r||0),c:t.c,st:t.st||0})),stk:S.stk,dd:S.ddURL||undefined,aud:S.aud,likes:[]});if(S.slides&&S.slides.length>1&&!vid){S.slides.slice(1).forEach((sl,j)=>DB.stories.push({id:rid(),uid:m.id,ts:Date.now()+j+1,bg:BGS[0],src:sl,mt:{x:0,y:0,s:1,f:'contain'},text:'',txts:[],stk:[],aud:S.aud,likes:[]}))}save();SCR.close();toast('Shared to '+(S.aud==='cf'?'Close Friends':'your story'));renderNav();if(RENDERED.home)renderHome(false,true);if(RENDERED.profile)renderProfile();
+ };
 ACT.ownstory=el=>{const m=me();if(activeStories(m.id).length)openStories(storyOrder(),m.id);else openStoryCreator()};
 ACT.newstory=(el,e)=>{e.stopPropagation();openStoryCreator()};
 ACT.story=el=>openStories(storyOrder(),el.dataset.u);
@@ -734,9 +776,9 @@ function cvListHTML(){return lkRow()+cvListHTML0()}
 function limList(){const m=me();const ids=[...new Set([...(m.following||[]),...(m.followers||[])])].map(U).filter(u=>u&&!u.bot&&u.id!==m.id);const q=DMQ.toLowerCase();const L=ids.filter(u=>!q||u.username.includes(q)||(u.name||'').toLowerCase().includes(q));
  if(!L.length)return `<div class="empty"><h3>No chats yet</h3>Link this phone to see your chats.</div>`;
  return L.map(u=>`<button class="cv" data-a="openchat" data-u="${u.id}">${av(u,56)}<div class="gr"><b>${esc(u.name||u.username)}</b><small>Tap to message</small></div></button>`).join('')}
-function cvListHTML0(){const m=me();if(lim())return limList();const L=Object.entries(DB.dms).filter(([k])=>k.startsWith(m.id+'|')).map(([k,c])=>c).filter(c=>(c.tab==='general'?'primary':c.tab)===DMT&&!c.lock&&U(c.with)&&!(isG(c.with)&&(GRP()[c.with]||{}).gone)&&!m.blocked.includes(c.with)&&c.msgs.length).filter(c=>{const u=U(c.with);const q=DMQ.toLowerCase();return !q||u.username.includes(q)||u.name.toLowerCase().includes(q)}).sort((a,b)=>b.msgs[b.msgs.length-1].ts-a.msgs[a.msgs.length-1].ts);
+function cvListHTML0(){const m=me();if(lim())return limList();const L=Object.entries(DB.dms).filter(([k])=>k.startsWith(m.id+'|')).map(([k,c])=>c).filter(c=>(c.tab==='general'?'primary':c.tab)===DMT&&!c.lock&&U(c.with)&&!U(c.with).bot&&!(isG(c.with)&&(GRP()[c.with]||{}).gone)&&!m.blocked.includes(c.with)&&c.msgs.length).filter(c=>{const u=U(c.with);const q=DMQ.toLowerCase();return !q||u.username.includes(q)||u.name.toLowerCase().includes(q)}).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||b.msgs[b.msgs.length-1].ts-a.msgs[a.msgs.length-1].ts);
  if(!L.length)return `<div class="empty"><h3>${DMQ?'No results':DMT==='requests'?'No message requests':'No messages'}</h3>${DMQ?'Try a different name.':DMT==='requests'?'Requests from people you don\'t follow show up here.':'Start a conversation with the pencil icon.'}</div>`;
- return L.map(c=>{const u=U(c.with),x=c.msgs[c.msgs.length-1],un=c.msgs.some(y=>y.from!==m.id&&y.read===false&&!y.del);return `<button class="cv ${un?'un':''}" data-a="openchat" data-u="${u.id}">${av(dpU(u,c),56,storyState(u.id),m.s.activity&&isOn(u)?'<i class="on"></i>':'')}<div class="gr"><b>${esc(c.nick||u.name||u.username)}</b><small>${x.from===m.id?'You: ':''}${esc(prevText(x))} · ${ago(x.ts,1)}${c.muted?' 🔕':''}</small></div>${un?'<i class="udot"></i>':''}</button>`}).join('')}
+ return L.map(c=>{const u=U(c.with),x=c.msgs[c.msgs.length-1],unn=c.msgs.filter(y=>y.from!==m.id&&y.read===false&&!y.del).length,un=unn>0;return `<button class="cv ${un?'un':''}" data-a="openchat" data-u="${u.id}">${av(dpU(u,c),56,storyState(u.id),m.s.activity&&isOn(u)?'<i class="on"></i>':'')}<div class="gr"><b>${esc(c.nick||u.name||u.username)}</b><small>${x.from===m.id?'You: ':''}${esc(prevText(x))} · ${ago(x.ts,1)}${c.muted?' 🔕':''}</small></div><span class="cvr">${c.pin?`<span style="opacity:.6">${ic('pin',0,14)}</span>`:''}${un?`<b class="ubd">${unn>99?'99+':unn}</b>`:''}</span></button>`}).join('')}
 function openDMs(){if(lkNeed()){unlockUI().then(ok=>{if(ok)openDMs()});return}DMT='primary';DMQ='';
  page(()=>{const m=me();return `<div class="pgh"><button data-a="back" aria-label="Back">${ic('back',0,26)}</button><h2 class="l" data-a="acctsw" style="cursor:pointer;display:flex;align-items:center;gap:4px;margin-right:0">${esc(m.username)} ${ic('down',0,16,2.6)}</h2><button data-a="newmsg" aria-label="New message">${ic('edit',0,24)}</button><button data-a="dmmore" aria-label="Message settings">${ic('gear',0,24)}</button></div><div class="pgb"><div class="srch">${ic('search',0,18)}<input data-input="dmq" placeholder="Search" aria-label="Search messages" value="${esc(DMQ)}"></div>${lim()?`<button class="limb" data-a="openlnk"><b>This phone is not linked</b>Chats are locked here. Tap to link with your main phone.</button>`:''}<div id="dma">${activeRow()}</div><div class="sec-t" style="padding-bottom:0">${T('messages')}</div><div class="dmtabs" id="dmt">${dmTabs()}</div><div id="cvl">${cvListHTML()}</div></div>`},{dm:1})}
 ACT_IN.dmq=el=>{DMQ=el.value.trim();$('#cvl').innerHTML=cvListHTML();const c=lkCfg();if(c.hideF&&c.hpw&&DMQ.length>=4){const q=DMQ;hash('hp:'+q).then(h=>{if(h===c.hpw&&q===DMQ){el.value='';DMQ='';$('#cvl').innerHTML=cvListHTML();LK.fok=Date.now();lkOpen()}})}};
@@ -803,7 +845,7 @@ ACT.irestrict=el=>{const m=me(),o=el.dataset.u,i=m.restricted.indexOf(o);i>-1?m.
 ACT.iblock=async el=>{const o=el.dataset.u;closeSheets();if(await confirmM('Block '+U(o).username+'?',"They won't be able to message you or see your profile.",'Block',true)){const m=me();if(!m.blocked.includes(o))m.blocked.push(o);doFollow(o,false);save();popPage();inboxUpd();refreshAll();toast('Blocked '+U(o).username)}};
 ACT.ireport=el=>{closeSheets();setTimeout(()=>sheet(()=>`<div class="sh-t">Report</div>${['Spam','Harassment','Inappropriate content','Pretending to be someone else','Scam'].map(r=>`<button class="li" data-a="irep">${r}</button>`).join('')}`),320)};
 ACT.irep=()=>{closeSheets();toast('Thanks for your report. We\'ll review it.')};
-ACT.idelete=async el=>{const o=el.dataset.u;closeSheets();if(await confirmM('Delete chat?','This removes the conversation from your inbox.','Delete',true)){delete DB.dms[ckey(o)];save();popPage();inboxUpd();toast('Chat deleted')}};
+ACT.idelete=async el=>{const o=el.dataset.u;closeSheets();if(await confirmM('Delete chat?','This removes the conversation from your inbox.','Delete',true)){delete DB.dms[ckey(o)];save();{let n=6;while(n--&&PG.length&&!PG[PG.length-1].dm)popPage()}inboxUpd();toast('Chat deleted')}};
 
 /* ================= EXPLORE ================= */
 let SEARCHQ='',SF=false;
@@ -1731,3 +1773,18 @@ window.__gramly=1;
  document.addEventListener('touchstart',e=>{P=null;if(!DB||!DB.session||e.touches.length!==1||$('.md')||$('.sw:not(.out)'))return;const k=kind(e.target);if(k&&k.e.scrollTop<=0)P={k:k.k,y:e.touches[0].clientY,x:e.touches[0].clientX,d:0}},{passive:true});
  document.addEventListener('touchmove',e=>{if(!P)return;const d=e.touches[0].clientY-P.y;if(Math.abs(e.touches[0].clientX-P.x)>Math.abs(d)||d<=0){P.d=0;if(I)I.style.opacity=0;return}P.d=d;const i=ind();i.style.opacity=Math.min(1,d/90);i.style.transform=`translate(-50%,${Math.min(d,110)*.6}px) rotate(${d*3}deg)`},{passive:true});
  document.addEventListener('touchend',()=>{const p=P;P=null;if(!p)return;const i=I;if(i){i.style.opacity=0}if(p.d>90){toast('Refreshing…');try{if(p.k==='h')renderHome(false,true);else if(p.k==='r')renderReels();else inboxUpd();synSoon(100)}catch(e){}}},{passive:true})})();
+
+ACT.scimg=el=>{const S=SCR.S,x=SCR.pendImg;closeSheets();if(!x)return;S.stk.push({k:'img',src:x,shape:el.dataset.sh,x:50,y:45,z:1});SCR.pendImg=null;scd()};
+ACT.scemo=el=>{const S=SCR.S;closeSheets();S.stk.push({k:'emo',e:el.dataset.e,x:50,y:42+rnd(16),z:1.4});scd()};
+
+/* long-press chat menu (WhatsApp style) */
+(()=>{let tm=0,sx=0,sy=0,lp=0;const cl=()=>{clearTimeout(tm);tm=0};
+ const menu=o=>{const c=conv(o,true),u=U(o);if(!u)return;lp=Date.now();sheet(()=>`<div class="sh-t">${esc(c.nick||u.name||u.username)}</div><button class="li" data-a="lppin" data-u="${o}">${ic('pin',0,22)}<div class="gr">${c.pin?'Unpin chat':'Pin chat'}</div></button><button class="li" data-a="lpmute" data-u="${o}">${ic('bell',0,22)}<div class="gr">${c.muted?'Unmute':'Mute notifications'}</div></button><button class="li" data-a="lpunr" data-u="${o}">${ic('msg',0,22)}<div class="gr">Mark as read</div></button><button class="li" data-a="ilock" data-u="${o}">${ic('lock',0,22)}<div class="gr">Lock chat</div></button><button class="li red" data-a="idelete" data-u="${o}">${ic('trash',0,22)}<div class="gr">Delete chat</div></button>`)};
+ document.addEventListener('touchstart',e=>{cl();const b=e.target.closest&&e.target.closest('#cvl .cv[data-a=openchat]');if(!b||e.touches.length!==1)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;tm=setTimeout(()=>{tm=0;if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}menu(b.dataset.u)},500)},{passive:true});
+ document.addEventListener('touchmove',e=>{if(tm&&(Math.abs(e.touches[0].clientX-sx)>10||Math.abs(e.touches[0].clientY-sy)>10))cl()},{passive:true});
+ document.addEventListener('touchend',cl,{passive:true});document.addEventListener('touchcancel',cl,{passive:true});
+ document.addEventListener('contextmenu',e=>{const b=e.target.closest&&e.target.closest('#cvl .cv[data-a=openchat]');if(b){e.preventDefault();menu(b.dataset.u)}});
+ document.addEventListener('click',e=>{if(Date.now()-lp<700&&e.target.closest&&e.target.closest('#cvl .cv'))e.stopPropagation(),e.preventDefault()},true);
+ ACT.lppin=el=>{const c=conv(el.dataset.u,true);c.pin=!c.pin;save();closeSheets();inboxUpd()};
+ ACT.lpmute=el=>{const c=conv(el.dataset.u,true);c.muted=!c.muted;save();closeSheets();inboxUpd()};
+ ACT.lpunr=el=>{const c=conv(el.dataset.u,true);c.msgs.forEach(x=>{if(x.from!==me().id)x.read=true});save();closeSheets();inboxUpd()}})();
