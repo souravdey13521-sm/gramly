@@ -456,3 +456,4 @@ input:-webkit-autofill,input:-webkit-autofill:focus{-webkit-text-fill-color:var(
 @keyframes wdr{to{stroke-dashoffset:0}}@keyframes wtw{0%,100%{opacity:0;transform:scale(.3) rotate(0)}50%{opacity:1;transform:scale(1) rotate(90deg)}}
 .mlogo{display:flex;align-items:center;gap:6px;cursor:pointer;justify-content:center}.mlogo .wm{height:30px;width:auto;overflow:visible}
 @media(prefers-reduced-motion:reduce){.wmk .wl{animation:none!important;stroke-dashoffset:0}.wmk .wsp{animation:none!important;opacity:1}}
+.collw{position:absolute;inset:0;background:#111}.cc{position:absolute;overflow:hidden;box-shadow:0 0 0 3px #111 inset;touch-action:none}.cc>div{position:absolute;inset:0;background-size:cover;background-position:center;will-change:transform;pointer-events:none}
