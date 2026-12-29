@@ -1259,7 +1259,7 @@ function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]
    if(!c)c=DB.dms[k]={id:rid(),with:o,tab:(own||m.following.includes(o))?'primary':'requests',msgs:[],theme:'',muted:false,vanish:false};
    const x=c.msgs.find(y=>y.id===r.id);
    if(x){if(!own&&!d.m.undec){Object.assign(x,{del:d.m.del,text:d.m.text});if(d.m.del)delete x.src}}
-   else{const nm=Object.assign({react:{}},d.m,{from:own?uid:r.owner,read:own?true:false});c.msgs.push(nm);c.msgs.sort((a,b)=>a.ts-b.ts);if(!own&&!(U(o)||{}).bot){ACKQ.push({peer:o,id:nm.id,w:'dlv'});if(chatOpen===o&&m.s.readReceipts)ACKQ.push({peer:o,id:nm.id,w:'read'})}if(own)adopt.push(key);else if(!q&&chatOpen!==o&&!m.blocked.includes(o)&&!c.muted){const f=U(o);toast(c.lock?'New message':'New message from '+(f.username||'someone'))}}
+   else{const nm=Object.assign({react:{}},d.m,{from:own?uid:r.owner,read:own?true:false});c.msgs.push(nm);c.msgs.sort((a,b)=>a.ts-b.ts);if(!own&&c.arch&&!c.muted)c.arch=false;if(!own&&!(U(o)||{}).bot){ACKQ.push({peer:o,id:nm.id,w:'dlv'});if(chatOpen===o&&m.s.readReceipts)ACKQ.push({peer:o,id:nm.id,w:'read'})}if(own)adopt.push(key);else if(!q&&chatOpen!==o&&!m.blocked.includes(o)&&!c.muted){const f=U(o);toast(c.lock?'New message':'New message from '+(f.username||'someone'))}}
    (ch.chat=ch.chat||new Set()).add(o);break}
   case 'priv':{if(!own||r.deleted||!d)break;['saved','hidden','muted','blocked','restricted','favorites','closeFriends','hiddenWords'].forEach(k=>{if(Array.isArray(d[k]))m[k]=d[k]});if(d.s)m.s=Object.assign(m.s,d.s,{time:m.s.time,_rem:m.s._rem});adopt.push(key);ch.set=1;break}
   }}catch(e){}}
