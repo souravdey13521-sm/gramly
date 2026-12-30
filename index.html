@@ -12,7 +12,7 @@
 <title>Muhu</title>
 <style>#bootmsg{position:fixed;inset:0;z-index:9999;background:#000;color:#fff;font:16px/1.5 sans-serif;display:none;align-items:center;justify-content:center;padding:28px;text-align:center}#bootmsg code{background:#262626;padding:2px 6px;border-radius:4px}</style>
 <script>function bootFail(n){var e=document.getElementById('bootmsg');if(e){e.style.display='flex';e.querySelector('b').textContent=n}}</script>
-<link rel="stylesheet" href="./style.css?v=42" onerror="bootFail('style.css')">
+<link rel="stylesheet" href="./style.css?v=43" onerror="bootFail('style.css')">
 </head>
 <body>
 <div id="bootmsg"><div><p><b>file</b> লোড হয়নি।</p><p><code>index.html</code>, <code>style.css</code>, <code>app.js</code> একই ফোল্ডারে রাখুন, তারপর সেই ফোল্ডারে <code>python -m http.server 8000</code> চালিয়ে <code>http://localhost:8000/</code> খুলুন।</p></div></div>
@@ -45,7 +45,7 @@ if(lg.complete)run();else lg.addEventListener('load',run);
 window.__splOut=function(done){alive=false;cancelAnimationFrame(raf);var W=sp.clientWidth,H=sp.clientHeight,cy=H*.42,R=Math.hypot(Math.max(cx0(),W-cx0()),Math.max(cy,H-cy))*1.05;function cx0(){return W/2}var t0=performance.now(),D=650;rg.style.opacity=1;
 function s(n){var u=Math.min(1,(n-t0)/D),e=u*u*(3-2*u),r=e*R;var m='radial-gradient(circle at 50% '+cy+'px,transparent '+r+'px,#000 '+(r+2)+'px)';sp.style.webkitMaskImage=m;sp.style.maskImage=m;rg.style.width=rg.style.height=(r*2)+'px';rg.style.top=cy+'px';rg.style.opacity=u<.95?1:0;if(u<1)requestAnimationFrame(s);else done()}requestAnimationFrame(s)}})();
 </script>
-<script src="./app.js?v=42" onerror="bootFail('app.js')"></script>
+<script src="./app.js?v=43" onerror="bootFail('app.js')"></script>
 <script>if("serviceWorker" in navigator&&location.protocol.indexOf("http")==0)addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){})});setTimeout(function(){if(!window.__gramly)bootFail("app.js")},4000)</script>
 </body>
 </html>
