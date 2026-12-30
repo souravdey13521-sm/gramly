@@ -1173,7 +1173,7 @@ function synDocs(m){const M=new Map();const put=(coll,id,data,to)=>M.set(coll+'|
  Object.entries(DB.dms).forEach(([k,c])=>{if(!k.startsWith(m.id+'|'))return;if(isG(c.with)){const g=GRP()[c.with];if(!g)return;c.msgs.forEach(x=>{if(x.from===m.id&&!x.nosrv){const d=Object.assign({},x);delete d.read;delete d.dlv;delete d.seen;delete d.gd;d.g=gmeta(g);g.mem.forEach(mm=>{if(mm!==m.id&&!(x.gd||{})[mm])put('msg',x.id+'~'+mm,{m:d},mm)})}});return}
   const o=U(c.with);if(!o||o.bot)return;c.msgs.forEach(x=>{if(x.from===m.id&&!x.nosrv){const d=Object.assign({},x);delete d.read;delete d.dlv;delete d.seen;put('msg',x.id,{m:d},c.with)}})});
  if(DB.mirror&&DB.mirror[m.id]&&ROLE(m.id)==='f'){Object.entries(DB.dms).forEach(([k,c])=>{if(!k.startsWith(m.id+'|'))return;const g=isG(c.with)?GRP()[c.with]:null;if(isG(c.with)&&!g)return;if(!isG(c.with)){const o=U(c.with);if(!o||o.bot)return}
-  c.msgs.forEach(x=>{if(x.undec||x.t==='sig'||(x.src&&String(x.src).length>150000))return;const d=Object.assign({},x);delete d.read;delete d.dlv;delete d.seen;delete d.gd;put('mir',m.id+'|'+x.id,{w:c.with,m:d,g:g?gmeta(g):undefined},m.id)})})}
+  c.msgs.forEach(x=>{if(x.undec||x.t==='sig'||(x.src&&String(x.src).length>600000))return;const d=Object.assign({},x);delete d.read;delete d.dlv;delete d.seen;delete d.gd;put('mir',m.id+'|'+x.id,{w:c.with,m:d,g:g?gmeta(g):undefined},m.id)})})}
  return M}
 let SYN={t:0,soon:0,busy:false,again:false,fail:0,quiet:false};
 function synOK(){const m=me();return !!(m&&DB.tok&&DB.tok[m.id]&&navigator.onLine!==false)}
@@ -1206,7 +1206,7 @@ function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]
  rows.sort((a,b)=>(SYP[a.coll]??9)-(SYP[b.coll]??9)||Date.parse(a.updated_at)-Date.parse(b.updated_at));
  const q=SYN.quiet;
  for(const r of rows){const key=r.coll+'|'+r.id,own=r.owner===uid,d=r.data;
-  if(own&&L[key]!==undefined)continue;
+  if(own&&L[key]!==undefined&&r.coll!=='mir')continue;
   try{switch(r.coll){
   case 'profile':{if(own){if(!r.deleted&&d){const u=U(uid);if(u&&u.username!==d.un){/* keep local */}}adopt.push(key);break}
    if(r.deleted||!d||(d.ae&&isSynAe(d.ae)))break;let u=U(r.id);if(!u){u=userFromDoc(r.id,d);DB.users.push(u)}else Object.assign(u,{username:d.un,name:d.name,bio:d.bio,link:d.link,cat:d.cat,country:d.country,avatar:d.avatar,seed:d.seed||u.seed,joined:d.joined||u.joined,note:d.note||null,closeFriends:d.cf||[],ae:d.ae||u.ae,pk:d.pk||u.pk});
@@ -1241,7 +1241,7 @@ function synApply(uid,rows,ch){const m=U(uid);if(!m)return;const L=SYS.last[uid]
    (ch.cm=ch.cm||new Set()).add(p.id);break}
   case 'mir':{if(!own||r.deleted||!d||!d.m||!d.w)break;if(ROLE(uid)==='l')break;const x0=d.m;if((x0.ts||0)<((DB.cut&&DB.cut[uid])||0))break;const w=d.w;
    if(isG(w)){const G=GRP();if(!G[w]){if(!d.g)break;G[w]={id:w,name:d.g.n,mem:d.g.mem,owner:d.g.own,ts:d.g.ts||0,left:[]}}if(G[w].gone||!G[w].mem.includes(uid))break}else if(!U(w))break;
-   {const k=uid+'|'+w;let c=DB.dms[k];if(!c)c=DB.dms[k]={id:rid(),with:w,tab:'primary',msgs:[],theme:'',muted:false,vanish:false};if(!c.msgs.some(y=>y.id===x0.id)){c.msgs.push(Object.assign({react:{}},x0,{read:true,nosrv:true}));c.msgs.sort((a2,b2)=>a2.ts-b2.ts)}}
+   {const k=uid+'|'+w;let c=DB.dms[k];if(!c)c=DB.dms[k]={id:rid(),with:w,tab:'primary',msgs:[],theme:'',muted:false,vanish:false};const ex=c.msgs.find(y=>y.id===x0.id);if(!ex){c.msgs.push(Object.assign({react:{}},x0,{read:true,nosrv:true}));c.msgs.sort((a2,b2)=>a2.ts-b2.ts)}else{if(x0.del&&!ex.del){ex.del=true;delete ex.text;delete ex.src}if(x0.react)ex.react=Object.assign({},ex.react||{},x0.react);if(x0.star!==undefined&&ex.star===undefined)ex.star=x0.star}}
    adopt.push(key);(ch.chat=ch.chat||new Set()).add(w);break}
   case 'msg':{if(r.deleted||!d||!d.m)break;if(ROLE(uid)==='l')break;if(d.m.t!=='sig'&&d.m.ts&&d.m.ts<((DB.cut&&DB.cut[uid])||0))break;const o=own?r.to_uid:r.owner;if(d.m.t==='sig'){if(!own){if(d.m.k==='ack')ackIn(uid,o,d.m,ch);else if(d.m.k==='del')delIn(uid,o,d.m,ch);else callSig(uid,o,d.m)}break}if(d.m.g&&d.m.g.id){const gm=d.m.g,gid=gm.id,base=r.id.split('~')[0],G=GRP(),old=G[gid];
     if(!old||(gm.ts||0)>=(old.ts||0))G[gid]=Object.assign({},old||{},{id:gid,name:gm.n,mem:gm.mem.filter(z=>!((old&&old.left)||[]).includes(z)),owner:gm.own,ts:gm.ts||0,left:(old&&old.left)||[]});
